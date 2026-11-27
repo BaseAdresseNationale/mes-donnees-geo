@@ -35,6 +35,12 @@ export interface CadastralRuralPathProperties {
   numero: number | null;
   /** Partie nominale seule (ex. "de la Barosserie"), sans "Chemin rural n°X dit". */
   nom: string | null;
+  /**
+   * Libellé réduit à un seul mot ("Chemin" ou "rural") : certaines communes éclatent
+   * "Chemin rural" en plusieurs features. Sans nom ni numéro, ce n'est qu'un indice de
+   * localisation, à rapprocher des tronçons BD TOPO.
+   */
+  fragment?: boolean;
 }
 
 export interface CadastralLocalPathProperties extends CadastralRuralPathProperties {
@@ -42,13 +48,24 @@ export interface CadastralLocalPathProperties extends CadastralRuralPathProperti
 }
 
 // "Chemin rural" est un statut juridique, pas un type de voie unique : on ne
-// retient que les libellés qui contiennent littéralement ces deux mots.
+// retient que les libellés qui contiennent littéralement ces deux mots (ou, seul,
+// l'un des deux : cf. `isRuralPathFragment`).
 const RURAL_PATH_LABEL_WORDS = ["chemin", "rural"];
+
+function isRuralPathFragment(parts: string[] | undefined): boolean {
+  const words = (parts ?? [])
+    .flatMap((part) => part.toLowerCase().split(/\s+/))
+    .filter(Boolean);
+  return words.length === 1 && RURAL_PATH_LABEL_WORDS.includes(words[0]);
+}
 
 function isRuralPathLabel(parts: string[] | undefined): boolean {
   if (!parts) return false;
   const lowerParts = parts.map((part) => part.toLowerCase());
-  return RURAL_PATH_LABEL_WORDS.every((word) => lowerParts.includes(word));
+  return (
+    RURAL_PATH_LABEL_WORDS.every((word) => lowerParts.includes(word)) ||
+    isRuralPathFragment(parts)
+  );
 }
 
 // Certaines communes fournissent le libellé à l'envers (ex. finit par "Chemin" au lieu
@@ -243,6 +260,7 @@ export class CadastreService {
         numero: number | null;
         nom: string | null;
       },
+      isFragment: (parts: string[]) => boolean = () => false,
     ): Feature<LineString, CadastralLocalPathProperties>[] =>
       features
         .filter((feature) => isMatch(feature.extraProperties?.labels?.parts))
@@ -252,7 +270,13 @@ export class CadastreService {
           return {
             type: "Feature",
             id: feature.id,
-            properties: { libelle: parts.join(" "), numero, nom, classement },
+            properties: {
+              libelle: parts.join(" "),
+              numero,
+              nom,
+              classement,
+              fragment: isFragment(parts),
+            },
             geometry: feature.geometry,
           };
         });
@@ -263,6 +287,7 @@ export class CadastreService {
         isRuralPathLabel,
         normalizePartsOrder,
         parseRuralPathLabel,
+        isRuralPathFragment,
       ),
       ...collect(
         LocalPathClassement.VOIE_COMMUNALE,

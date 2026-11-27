@@ -3,8 +3,8 @@ import { lineString } from "@turf/helpers";
 import turfLength from "@turf/length";
 import type { LineString, Position } from "geojson";
 import {
+  LocalPathClassement,
   LocalPathSource,
-  type LocalPathClassement,
   type LocalPathRevetement,
   type LocalPathType,
 } from "@/generated/prisma/browser";
@@ -35,6 +35,14 @@ const MAX_JOIN_METERS = 200;
 const JOIN_NAME_SIMILARITY = 0.8;
 // En-deçà de ce seuil, le trou entre deux chemins est ignoré (l'éditeur tolère ~2 m).
 const GAP_FILL_MIN_METERS = 2;
+// Un tronçon recouvrant un fragment de libellé est retenu si ≥ 50 % du fragment est dans son couloir.
+const FRAGMENT_MIN_COVERAGE = 0.5;
+// Natures BD TOPO pouvant être un chemin rural lorsque seul un fragment de libellé les désigne.
+const FRAGMENT_TRONCON_NATURES = new Set([
+  "Chemin",
+  "Sentier",
+  "Route empierrée",
+]);
 
 export interface CadastralRuralPathGeometry {
   path: LineString;
@@ -42,6 +50,8 @@ export interface CadastralRuralPathGeometry {
   nom: string | null;
   libelle: string;
   classement: LocalPathClassement;
+  /** Fragment de libellé ("Chemin" ou "rural" seul) : indice de localisation, voir `assembleFromFragments`. */
+  fragment?: boolean;
 }
 
 export interface AssembledSegment {
@@ -706,6 +716,79 @@ function fillMissingNamesFromBdTopo(
 }
 
 // ---------------------------------------------------------------------------
+// Fragments de libellé cadastral
+// ---------------------------------------------------------------------------
+
+// Un fragment ("Chemin" ou "rural" seul) ne porte ni nom ni numéro et est trop court pour
+// valider un tracé complet. On retient donc les tronçons BD TOPO de nature chemin/sentier
+// qu'il recouvre, puis on les enchaîne en chemins sans nom (nom repris de la BD TOPO).
+async function assembleFromFragments(
+  fragments: CadastralRuralPathGeometry[],
+  pool: CandidateWithBbox[],
+  tick: () => Promise<void>,
+): Promise<AssembledLocalPath[]> {
+  const eligible = pool.filter(({ candidate }) =>
+    FRAGMENT_TRONCON_NATURES.has(candidate.nature),
+  );
+  const selected = new Map<string, Edge>();
+  for (const fragment of fragments) {
+    const samples = samplePath(fragment.path);
+    if (samples.length === 0) continue;
+    const fragmentBbox = bbox(fragment.path) as Bbox;
+    for (const { candidate, bbox: candidateBbox } of eligible) {
+      await tick();
+      if (
+        selected.has(candidate.cleabs) ||
+        !bboxesOverlap(candidateBbox, fragmentBbox)
+      ) {
+        continue;
+      }
+      const covered = samples.filter(
+        (sample) =>
+          distanceToLines(sample, [candidate.path]) <= MATCH_BUFFER_METERS,
+      ).length;
+      if (covered / samples.length < FRAGMENT_MIN_COVERAGE) continue;
+      selected.set(candidate.cleabs, {
+        candidate,
+        length: candidate.longueur,
+        insideRatio: 1,
+        // Chaque tronçon compte pour un : le meilleur chemin est celui qui en enchaîne le plus.
+        covered: new Set([selected.size]),
+      });
+    }
+  }
+
+  const paths: AssembledLocalPath[] = [];
+  let remaining = [...selected.values()];
+  // Les branches écartées d'une composante repartent dans un tour suivant : aucun tronçon
+  // retenu n'est perdu.
+  while (remaining.length > 0) {
+    const leftovers: Edge[] = [];
+    for (const component of connectedComponents(remaining)) {
+      await tick();
+      const chosen = bestPathInComponent(component);
+      if (!chosen) continue;
+      const chosenCleabs = new Set(
+        chosen.edges.map((edge) => edge.candidate.cleabs),
+      );
+      leftovers.push(
+        ...component.filter((edge) => !chosenCleabs.has(edge.candidate.cleabs)),
+      );
+      if (chosen.length < MIN_PATH_METERS) continue;
+      paths.push({
+        key: `fragment:${chosen.steps[0].edge.edge.candidate.cleabs}`,
+        numero: null,
+        nom: null,
+        classement: LocalPathClassement.CHEMIN_RURAL,
+        segments: chosen.steps.map(toBdTopoSegment),
+      });
+    }
+    remaining = leftovers;
+  }
+  return paths;
+}
+
+// ---------------------------------------------------------------------------
 // Point d'entrée
 // ---------------------------------------------------------------------------
 
@@ -721,7 +804,9 @@ export async function assembleLocalPaths(
   candidates: BdTopoTronconCandidate[],
   cadastralPaths: CadastralRuralPathGeometry[],
 ): Promise<AssembledLocalPath[]> {
-  const groups = groupCadastralPaths(cadastralPaths);
+  const groups = groupCadastralPaths(
+    cadastralPaths.filter((cadastral) => !cadastral.fragment),
+  );
   const pool: CandidateWithBbox[] = candidates.map((candidate) => ({
     candidate,
     bbox: bbox(candidate.path) as Bbox,
@@ -777,5 +862,12 @@ export async function assembleLocalPaths(
       });
     });
   }
+  assembled.push(
+    ...(await assembleFromFragments(
+      cadastralPaths.filter((cadastral) => cadastral.fragment),
+      pool.filter(({ candidate }) => !used.has(candidate.cleabs)),
+      tick,
+    )),
+  );
   return fillMissingNamesFromBdTopo(joinPathsAcrossGaps(assembled), candidates);
 }

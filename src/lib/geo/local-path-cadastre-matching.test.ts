@@ -6,7 +6,9 @@ import turfLength from "@turf/length";
 import type { Position } from "geojson";
 import {
   LocalPathClassement,
+  LocalPathRevetement,
   LocalPathSource,
+  LocalPathType,
 } from "@/generated/prisma/browser";
 import type { BdTopoTronconCandidate } from "./bd-topo";
 import {
@@ -155,5 +157,67 @@ describe("assembleLocalPaths (commune 30228)", () => {
     expect(noms).toContain("Chemin du Roullet");
     expect(noms).toContain("Chemin de Campagnac");
     expect(paths.filter((path) => !path.nom)).toHaveLength(1);
+  });
+});
+
+describe("assembleLocalPaths (fragments de libellé)", () => {
+  const troncon = (
+    cleabs: string,
+    nature: string,
+    lat: number,
+  ): BdTopoTronconCandidate => {
+    const coordinates: Position[] = [
+      [5.6, lat],
+      [5.6013, lat],
+    ];
+    return {
+      cleabs,
+      nature,
+      nomVoie: null,
+      longueur: segmentLength(coordinates),
+      path: { type: "LineString", coordinates },
+      suggestedType: LocalPathType.CHEMIN,
+      suggestedRevetement: LocalPathRevetement.NON_REVETU,
+      suggestedLargeurMoyenne: null,
+    };
+  };
+  const fragment = (lat: number): CadastralRuralPathGeometry => ({
+    path: {
+      type: "LineString",
+      coordinates: [
+        [5.6004, lat + 0.00002],
+        [5.6006, lat + 0.00002],
+      ],
+    },
+    numero: null,
+    nom: null,
+    libelle: "Chemin",
+    classement: LocalPathClassement.CHEMIN_RURAL,
+    fragment: true,
+  });
+
+  it("retient le chemin sous un fragment, pas la route", async () => {
+    const paths = await assembleLocalPaths(
+      [
+        troncon("CHEMIN", "Chemin", 45.46),
+        troncon("ROUTE", "Route à 1 chaussée", 45.47),
+      ],
+      [fragment(45.46), fragment(45.47)],
+    );
+
+    expect(paths).toHaveLength(1);
+    expect(paths[0].classement).toBe(LocalPathClassement.CHEMIN_RURAL);
+    expect(paths[0].segments.map((segment) => segment.sourceRef)).toEqual([
+      "CHEMIN",
+    ]);
+  });
+
+  it("ignore un fragment éloigné de tout chemin", async () => {
+    const paths = await assembleLocalPaths(
+      [troncon("CHEMIN", "Chemin", 45.46)],
+      [fragment(45.48)],
+    );
+
+    expect(paths).toEqual([]);
   });
 });
