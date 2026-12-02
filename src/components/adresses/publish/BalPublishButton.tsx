@@ -22,6 +22,7 @@ import {
   eventTitle,
   formatEventDate,
 } from "./event-labels";
+import { trackEvent } from "@/lib/analytics/matomo";
 import styles from "./BalPublishButton.module.css";
 
 const GROUP_CLASS = {
@@ -139,6 +140,12 @@ export function BalPublishButton({
       return;
     }
 
+    trackEvent({
+      category: "adresses",
+      action: "publication",
+      name: "modifications publiées",
+      value: selectedIds.length,
+    });
     toast(
       `${selectedIds.length} modification${selectedIds.length > 1 ? "s" : ""} publiée${selectedIds.length > 1 ? "s" : ""}.`,
       VariantType.SUCCESS,

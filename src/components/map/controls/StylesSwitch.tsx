@@ -7,6 +7,7 @@ import {
 } from "@gouvfr-lasuite/ui-components";
 import { useCallback, useMemo, useState } from "react";
 import { useLocalStorageContext } from "@/contexts/LocalStorageContext";
+import { trackEvent } from "@/lib/analytics/matomo";
 import cssStyles from "./StylesSwitch.module.css";
 
 export type StylesSwitchProps = {
@@ -28,6 +29,7 @@ export function StylesSwitch({ styles }: StylesSwitchProps) {
       const style = styles.find((s) => s.id === styleId);
       if (!style || style.id === currentStyleId) return;
       setBasemapId(style.id);
+      trackEvent({ category: "carte", action: "fond-de-carte", name: style.id });
     },
     [styles, currentStyleId, setBasemapId],
   );

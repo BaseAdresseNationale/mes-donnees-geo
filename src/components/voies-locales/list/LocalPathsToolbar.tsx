@@ -14,6 +14,7 @@ import {
   type PublishHighlightRequest,
 } from "./LocalPathPublishButton";
 import type { PublicationChange } from "@/lib/publication/types";
+import { trackEvent } from "@/lib/analytics/matomo";
 
 interface LocalPathToolbarProps {
   codeCommune: string;
@@ -21,7 +22,8 @@ interface LocalPathToolbarProps {
   onHighlight: (request: PublishHighlightRequest | null) => void;
 }
 
-function downloadFile(url: string) {
+function downloadFile(url: string, format: string) {
+  trackEvent({ category: "voies-locales", action: "export", name: format });
   const link = document.createElement("a");
   link.href = url;
   link.download = "";
@@ -44,13 +46,13 @@ export function LocalPathToolbar({
         id: "csv",
         label: "CSV",
         icon: <span className="material-icons">table_chart</span>,
-        callback: () => downloadFile("/api/voies-locales/export/csv"),
+        callback: () => downloadFile("/api/voies-locales/export/csv", "csv"),
       },
       {
         id: "geojson",
         label: "GeoJSON",
         icon: <span className="material-icons">map</span>,
-        callback: () => downloadFile("/api/voies-locales/export/geojson"),
+        callback: () => downloadFile("/api/voies-locales/export/geojson", "geojson"),
       },
     ],
     [],

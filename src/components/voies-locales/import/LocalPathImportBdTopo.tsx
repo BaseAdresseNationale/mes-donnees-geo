@@ -32,6 +32,7 @@ import {
 } from "@/components/common/left-panel-list/LeftPanelFilterModal";
 import styles from "./LocalPathImportBdTopo.module.css";
 import { loadBdTopoPreview } from "./load-bd-topo-preview";
+import { trackEvent } from "@/lib/analytics/matomo";
 import {
   readImportJob,
   writeImportJob,
@@ -404,6 +405,12 @@ export function LocalPathImportBdTopo({
         toast(message, VariantType.ERROR, { duration: 8000 });
         return;
       }
+      trackEvent({
+        category: "voies-locales",
+        action: "import-bd-topo",
+        name: "voies importées",
+        value: selected.size,
+      });
       writeImportJob(storageKey, data.jobId);
     } catch {
       setImportError("Impossible de lancer l'import.");

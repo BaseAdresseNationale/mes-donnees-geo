@@ -141,6 +141,14 @@ Cookie de session HttpOnly + SameSite=Lax, signé.
 - **Carte** : navigation clavier complète (zoom, pan, sélection via `Tab`), **liste textuelle synchronisée** des entités affichées à côté de la carte, annonces `aria-live` pour les actions d'édition, labels explicites sur tous les outils de dessin.
 - Audit RGAA prévu dès la V1.
 
+## Mesure d'audience (Matomo)
+
+Activée seulement si `NEXT_PUBLIC_MATOMO_URL` et `NEXT_PUBLIC_MATOMO_SITE_ID` sont renseignés (vides en local). Intégration via `@socialgouv/matomo-next` :
+
+- **Pages vues** : [`MatomoAnalytics`](src/components/analytics/MatomoAnalytics.tsx), monté dans le layout racine, suit les navigations App Router.
+- **Événements métier** : `trackEvent({ category, action, name?, value? })` depuis [`src/lib/analytics/matomo.ts`](src/lib/analytics/matomo.ts). La catégorie est l'identifiant du plugin (`voies-locales`, `adresses`…) ou `carte` pour les contrôles communs.
+- **Conformité CNIL (exemption de consentement)** : pas de cookies, URLs sans query string, routes `/auth/*` exclues. Ne jamais envoyer de donnée personnelle (email, SIRET, nom) ni appeler `setUserId`. L'anonymisation de l'IP se configure côté instance Matomo.
+
 ## Démarrage rapide
 
 ```bash

@@ -12,6 +12,7 @@ import {
   CLASSEMENT_LABELS,
 } from "@/components/voies-locales/types";
 import type { PublicationOverview } from "@/lib/publication/types";
+import { trackEvent } from "@/lib/analytics/matomo";
 import { useLocalPathsListEffects } from "./useLocalPathsListEffects";
 import {
   LeftPanelList,
@@ -188,6 +189,12 @@ export function LocalPathList({
         setQualifyError("La qualification a échoué.");
         return;
       }
+      trackEvent({
+        category: "voies-locales",
+        action: "qualification",
+        name: "voies qualifiées",
+        value: selectedIds.size,
+      });
       setSelectedIds(new Set());
       router.refresh();
     } catch {
