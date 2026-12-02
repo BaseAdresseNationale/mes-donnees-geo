@@ -7,6 +7,7 @@ import styles from "./AppLayout.module.css";
 import type { MainLayoutProps } from "@gouvfr-lasuite/ui-components";
 import type { PropsWithChildren } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import { useCallback } from "react";
 
 export type AppLayoutProps = {
@@ -14,9 +15,16 @@ export type AppLayoutProps = {
     email: string;
     fullName: string;
   };
+  // Affiche le bandeau « Mode support » (équipe support connectée en super admin).
+  supportMode?: boolean;
 } & PropsWithChildren<MainLayoutProps>;
 
-export function AppLayout({ children, user, ...props }: AppLayoutProps) {
+export function AppLayout({
+  children,
+  user,
+  supportMode,
+  ...props
+}: AppLayoutProps) {
   const handleLogout = useCallback(() => {
     // Navigation plein-page requise : un fetch suivrait la redirection vers
     // ProConnect en arrière-plan sans effacer le cookie SSO du navigateur.
@@ -43,6 +51,11 @@ export function AppLayout({ children, user, ...props }: AppLayoutProps) {
       }
       rightHeaderContent={
         <div className={styles.rightHeaderContent}>
+          {supportMode && (
+            <Link href="/admin" className={styles.supportBadge}>
+              Mode support · Changer de commune
+            </Link>
+          )}
           <LaGaufreV2
             apiUrl={`https://operateurs.suite.anct.gouv.fr/api/v1.0/lagaufre/services/?operator=${process.env.NEXT_PUBLIC_OPERATOR_ID}`}
             widgetPath="https://static.suite.anct.gouv.fr/widgets/lagaufre.js"

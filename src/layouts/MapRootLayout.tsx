@@ -23,6 +23,7 @@ export function MapRootLayout({ children, session }: MapRootLayoutProps) {
         email: session.email,
         fullName: fullName || session.email,
       }}
+      supportMode={session.superAdmin}
       isLeftPanelOpen={isLeftPanelOpen}
       leftPanelContent={children}
       toolbarChildren={toolbarChildren}

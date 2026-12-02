@@ -1,8 +1,10 @@
 import { cookies } from "next/headers";
 import { createHmac, timingSafeEqual } from "node:crypto";
+import { isSuperAdminEmail } from "./super-admin";
 
 const COOKIE_NAME = "mdg_session";
 const MAX_AGE_SECONDS = 60 * 60 * 8;
+const SUPER_ADMIN_MAX_AGE_SECONDS = 60 * 60 * 2;
 
 export interface SessionUser {
   sub: string;
@@ -14,6 +16,9 @@ export interface SessionUser {
   communeName: string;
   scopes: string[];
   idToken?: string;
+  // Équipe support : peut choisir la commune sur laquelle elle travaille
+  // (communeInsee vide tant qu'aucune commune n'est choisie).
+  superAdmin?: boolean;
 }
 
 function secret(): string {
@@ -60,7 +65,7 @@ export async function setSession(user: SessionUser): Promise<void> {
     sameSite: "lax",
     secure: process.env.NODE_ENV === "production",
     path: "/",
-    maxAge: MAX_AGE_SECONDS,
+    maxAge: user.superAdmin ? SUPER_ADMIN_MAX_AGE_SECONDS : MAX_AGE_SECONDS,
   });
 }
 
@@ -73,7 +78,9 @@ export async function getSession(): Promise<SessionUser | null> {
   const jar = await cookies();
   const token = jar.get(COOKIE_NAME)?.value;
   if (!token) return null;
-  return decode(token);
+  const session = decode(token);
+  if (session?.superAdmin && !isSuperAdminEmail(session.email)) return null;
+  return session;
 }
 
 export async function requireSession(): Promise<SessionUser> {

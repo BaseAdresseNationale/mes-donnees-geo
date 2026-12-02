@@ -36,6 +36,14 @@ export async function POST(request: Request): Promise<Response> {
     return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
   }
 
+  // La BAL serait créée avec l'email de l'agent support comme administrateur.
+  if (session.superAdmin) {
+    return NextResponse.json(
+      { error: "Création de BAL impossible en mode support" },
+      { status: 403 },
+    );
+  }
+
   let body: unknown;
   try {
     body = await request.json();

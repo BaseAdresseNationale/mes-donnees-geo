@@ -6,6 +6,7 @@ import {
   readOidcTransient,
 } from "@/lib/auth/oidc-transient";
 import { setSession, type SessionUser } from "@/lib/auth/session";
+import { isSuperAdminEmail } from "@/lib/auth/super-admin";
 import { NotACommuneError, resolveCommuneFromSiret } from "@/lib/geo/commune";
 import { resolveAppUrl } from "@/lib/http/request-url";
 
@@ -88,6 +89,30 @@ export async function GET(request: Request): Promise<Response> {
       "oidc_exchange_failed",
       describeOidcError(err),
     );
+  }
+
+  // L'équipe support n'appartient pas à une commune : pas de résolution SIRET,
+  // elle choisit sa commune ensuite sur /admin.
+  if (isSuperAdminEmail(userinfo.email)) {
+    console.info(
+      `[auth] connexion super admin ${userinfo.email} (sub ${userinfo.sub}, siret ${userinfo.siret ?? "aucun"})`,
+    );
+    await setSession({
+      sub: userinfo.sub,
+      email: userinfo.email ?? "",
+      givenName: userinfo.given_name ?? "",
+      familyName: userinfo.usual_name ?? userinfo.family_name ?? "",
+      communeSiret: "",
+      communeInsee: "",
+      communeName: "",
+      scopes: [],
+      idToken: tokens.id_token,
+      superAdmin: true,
+    });
+    await clearOidcTransient();
+    return NextResponse.redirect(resolveAppUrl(request, "/admin"), {
+      status: 303,
+    });
   }
 
   if (!userinfo.siret) {

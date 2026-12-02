@@ -153,3 +153,22 @@ export async function fetchCommuneContour(
 export function isValidInseeCode(code: string): boolean {
   return /^(?:2[AB]\d{3}|\d{5})$/.test(code);
 }
+
+/**
+ * Nom officiel d'une commune (geo.api.gouv.fr), null si le code n'existe pas.
+ */
+export async function fetchCommuneName(
+  codeInsee: string,
+): Promise<string | null> {
+  const url = new URL(
+    `https://geo.api.gouv.fr/communes/${encodeURIComponent(codeInsee)}`,
+  );
+  url.searchParams.set("fields", "nom");
+  const res = await fetch(url, { headers: { Accept: "application/json" } });
+  if (res.status === 404) return null;
+  if (!res.ok) {
+    throw new Error(`Recherche de la commune échouée (${res.status}).`);
+  }
+  const { nom } = (await res.json()) as { nom?: string };
+  return nom ?? null;
+}

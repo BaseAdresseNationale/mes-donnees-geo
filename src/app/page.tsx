@@ -9,6 +9,7 @@ export default async function HomePage() {
   if (session && isValidInseeCode(session.communeInsee ?? "")) {
     redirect(`/${session.communeInsee}`);
   }
+  if (session?.superAdmin) redirect("/admin");
 
   return <HomePageContent />;
 }
