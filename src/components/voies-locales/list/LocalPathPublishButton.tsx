@@ -13,6 +13,8 @@ import type {
   PublicationChangeKind,
 } from "@/lib/publication/types";
 import { CLASSEMENT_LABELS } from "@/components/voies-locales/types";
+import { communeApiUrl } from "@/lib/http/commune-api";
+import { useCommune } from "@/contexts/CommuneContext";
 import styles from "./LocalPathPublishButton.module.css";
 
 export interface PublishHighlightRequest {
@@ -35,6 +37,7 @@ export function LocalPathPublishButton({
   onHighlight: (request: PublishHighlightRequest | null) => void;
 }) {
   const router = useRouter();
+  const { codeInsee: codeCommune } = useCommune();
   const { toast } = useToastProvider();
   const wrapperRef = useRef<HTMLDivElement>(null);
   const [isOpen, setIsOpen] = useState(false);
@@ -80,11 +83,14 @@ export function LocalPathPublishButton({
   async function publish() {
     setPending(true);
     try {
-      const response = await fetch("/api/voies-locales/publication", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ ids: selectedIds }),
-      });
+      const response = await fetch(
+        communeApiUrl(codeCommune, "voies-locales/publication"),
+        {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ ids: selectedIds }),
+        },
+      );
       if (!response.ok) {
         const body = (await response.json().catch(() => null)) as {
           error?: string;

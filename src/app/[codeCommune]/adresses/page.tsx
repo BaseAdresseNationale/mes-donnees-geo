@@ -5,7 +5,7 @@ import { getCommuneBalsForClient } from "@/lib/api-bal/bal-access";
 export default async function AdressesPage() {
   const session = await requireSession();
   // Liste déjà en cache après l'appel du layout, triée du plus récent au plus ancien
-  const bals = await getCommuneBalsForClient(session);
+  const bals = await getCommuneBalsForClient(session, session.communeInsee);
 
   // Par défaut : la BAL publiée, sinon le brouillon le plus récent
   const defaultBal =

@@ -9,6 +9,7 @@ import {
   VariantType,
 } from "@gouvfr-lasuite/ui-components";
 import { createBalClient } from "@/lib/api-bal/browser-client";
+import { useCommune } from "@/contexts/CommuneContext";
 import {
   findBaseLocaleEvents,
   findBaseLocaleVoies,
@@ -42,6 +43,7 @@ export function BalPublishButton({
   changesVersion: number;
 }) {
   const router = useRouter();
+  const { codeInsee: codeCommune } = useCommune();
   const { toast } = useToastProvider();
   const wrapperRef = useRef<HTMLDivElement>(null);
   const [isOpen, setIsOpen] = useState(false);
@@ -52,7 +54,7 @@ export function BalPublishButton({
   const [pending, setPending] = useState(false);
 
   const loadEvents = useCallback(async () => {
-    const client = createBalClient(balId);
+    const client = createBalClient(codeCommune, balId);
     const [eventsResult, voiesResult] = await Promise.all([
       findBaseLocaleEvents({ client, path: { baseLocaleId: balId } }),
       findBaseLocaleVoies({ client, path: { baseLocaleId: balId } }),
@@ -63,7 +65,7 @@ export function BalPublishButton({
         Object.fromEntries(voiesResult.data.map(({ id, nom }) => [id, nom])),
       );
     }
-  }, [balId]);
+  }, [balId, codeCommune]);
 
   // Au changement de BAL et après chaque modification faite ici
   useEffect(() => {
@@ -121,7 +123,7 @@ export function BalPublishButton({
       .filter((e) => excluded.has(e.id))
       .map((e) => e.id);
     const { error, response } = await publishBaseLocale({
-      client: createBalClient(balId),
+      client: createBalClient(codeCommune, balId),
       path: { baseLocaleId: balId },
       body: { ignoreEvents },
     });

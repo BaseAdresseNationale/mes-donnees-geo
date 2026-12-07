@@ -18,7 +18,7 @@ export const requireBalClient = cache(async (balId: string) => {
   if (!OBJECT_ID_RE.test(balId)) notFound();
 
   const session = await requireSession();
-  const client = await getServerBalClient(session, balId);
+  const client = await getServerBalClient(session, session.communeInsee, balId);
   if (!client) notFound();
 
   return client;

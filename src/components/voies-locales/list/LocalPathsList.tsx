@@ -1,5 +1,6 @@
 "use client";
 
+import { communeApiUrl } from "@/lib/http/commune-api";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useMemo, useState } from "react";
@@ -179,11 +180,14 @@ export function LocalPathList({
     setQualifying(true);
     setQualifyError(null);
     try {
-      const response = await fetch("/api/voies-locales/qualify", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ ids: [...selectedIds] }),
-      });
+      const response = await fetch(
+        communeApiUrl(codeCommune, "voies-locales/qualify"),
+        {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ ids: [...selectedIds] }),
+        },
+      );
       if (!response.ok) {
         setQualifyError("La qualification a échoué.");
         return;

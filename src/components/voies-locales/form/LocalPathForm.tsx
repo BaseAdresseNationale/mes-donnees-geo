@@ -50,6 +50,7 @@ import { geometryBounds } from "@/lib/geo/bounds";
 import MapContext from "@/contexts/MapContext";
 import { MERGE_TOLERANCE_METERS, metersBetween } from "../useLocalPathDrawer";
 import Link from "next/link";
+import { communeApiUrl } from "@/lib/http/commune-api";
 
 interface LocalPathFormProps {
   codeCommune: string;
@@ -446,21 +447,27 @@ export function LocalPathForm({
     startTransition(async () => {
       try {
         const headers = { "content-type": "application/json" };
-        const created = await fetch("/api/voies-locales", {
-          method: "POST",
-          headers,
-          body: JSON.stringify(detached.data),
-        });
+        const created = await fetch(
+          communeApiUrl(codeCommune, "voies-locales"),
+          {
+            method: "POST",
+            headers,
+            body: JSON.stringify(detached.data),
+          },
+        );
         if (!created.ok) {
           notifyError(await readError(created, "La défusion a échoué."));
           return;
         }
         const newPath = (await created.json()) as LocalPath;
-        const updated = await fetch(`/api/voies-locales/${initial.id}`, {
-          method: "PUT",
-          headers,
-          body: JSON.stringify(remaining.data),
-        });
+        const updated = await fetch(
+          communeApiUrl(codeCommune, `voies-locales/${initial.id}`),
+          {
+            method: "PUT",
+            headers,
+            body: JSON.stringify(remaining.data),
+          },
+        );
         if (!updated.ok) {
           notifyError(await readError(updated, "La défusion a échoué."));
           return;
@@ -468,7 +475,9 @@ export function LocalPathForm({
         if (drawer.mergedPathIds.length > 0) {
           await Promise.allSettled(
             drawer.mergedPathIds.map((id) =>
-              fetch(`/api/voies-locales/${id}`, { method: "DELETE" }),
+              fetch(communeApiUrl(codeCommune, `voies-locales/${id}`), {
+                method: "DELETE",
+              }),
             ),
           );
         }
@@ -502,8 +511,8 @@ export function LocalPathForm({
     startTransition(async () => {
       try {
         const url = isEdit
-          ? `/api/voies-locales/${initial!.id}`
-          : "/api/voies-locales";
+          ? communeApiUrl(codeCommune, `voies-locales/${initial!.id}`)
+          : communeApiUrl(codeCommune, "voies-locales");
         const res = await fetch(url, {
           method: isEdit ? "PUT" : "POST",
           headers: { "content-type": "application/json" },
@@ -518,7 +527,9 @@ export function LocalPathForm({
         if (drawer.mergedPathIds.length > 0) {
           await Promise.allSettled(
             drawer.mergedPathIds.map((id) =>
-              fetch(`/api/voies-locales/${id}`, { method: "DELETE" }),
+              fetch(communeApiUrl(codeCommune, `voies-locales/${id}`), {
+                method: "DELETE",
+              }),
             ),
           );
         }
@@ -549,11 +560,14 @@ export function LocalPathForm({
     if (decision !== "delete") return;
     startTransition(async () => {
       try {
-        const res = await fetch(`/api/voies-locales/${initial.id}`, {
-          method: "DELETE",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ deletionReason: deletionReasonRef.current }),
-        });
+        const res = await fetch(
+          communeApiUrl(codeCommune, `voies-locales/${initial.id}`),
+          {
+            method: "DELETE",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ deletionReason: deletionReasonRef.current }),
+          },
+        );
         if (!res.ok) {
           notifyError(await readError(res, "La suppression a échoué."));
           return;

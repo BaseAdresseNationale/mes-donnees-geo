@@ -1,5 +1,6 @@
 "use client";
 
+import { communeApiUrl } from "@/lib/http/commune-api";
 import {
   Button,
   DropdownMenu,
@@ -44,16 +45,20 @@ export function LocalPathToolbar({
         id: "csv",
         label: "CSV",
         icon: <span className="material-icons">table_chart</span>,
-        callback: () => downloadFile("/api/voies-locales/export/csv"),
+        callback: () =>
+          downloadFile(communeApiUrl(codeCommune, "voies-locales/export/csv")),
       },
       {
         id: "geojson",
         label: "GeoJSON",
         icon: <span className="material-icons">map</span>,
-        callback: () => downloadFile("/api/voies-locales/export/geojson"),
+        callback: () =>
+          downloadFile(
+            communeApiUrl(codeCommune, "voies-locales/export/geojson"),
+          ),
       },
     ],
-    [],
+    [codeCommune],
   );
 
   return (

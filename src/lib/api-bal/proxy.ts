@@ -95,6 +95,8 @@ async function toClientResponse(upstream: Response): Promise<Response> {
 interface ForwardOptions {
   request: Request;
   session: SessionUser;
+  /** Commune de l'URL, dont l'accès a déjà été vérifié. */
+  codeCommune: string;
   balId: string;
   path: string[];
 }
@@ -103,6 +105,7 @@ interface ForwardOptions {
 export async function forwardToMesAdressesApi({
   request,
   session,
+  codeCommune,
   balId,
   path,
 }: ForwardOptions): Promise<Response> {
@@ -112,7 +115,7 @@ export async function forwardToMesAdressesApi({
 
   let token: string | null;
   try {
-    token = await getBalToken(session, balId);
+    token = await getBalToken(session, codeCommune, balId);
   } catch (error) {
     console.error("[api/adresses/bal] récupération du token", error);
     return NextResponse.json(
@@ -158,8 +161,8 @@ export async function forwardToMesAdressesApi({
     // On recharge la liste, et on ne rejoue que si le token a changé
     // (sinon c'est un vrai refus de l'API, ex : BAL brouillon bloquée).
     if (upstream.status === 401 || upstream.status === 403) {
-      invalidateCommune(session.communeInsee);
-      const freshToken = await getBalToken(session, balId);
+      invalidateCommune(codeCommune);
+      const freshToken = await getBalToken(session, codeCommune, balId);
       if (freshToken && freshToken !== token) {
         upstream = await send(freshToken);
       }

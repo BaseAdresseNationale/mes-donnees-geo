@@ -31,7 +31,7 @@ export default async function AdressesLayout({
 
   const [communeFlagUrl, bals] = await Promise.all([
     getCommuneFlag(session.communeInsee),
-    getCommuneBalsForClient(session),
+    getCommuneBalsForClient(session, session.communeInsee),
   ]);
 
   return (
