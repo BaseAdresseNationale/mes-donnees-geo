@@ -22,8 +22,8 @@ export default async function NumeroNewPage({
   const { codeCommune, balId, voieId } = await params;
 
   const [voie, { data: toponymes }] = await Promise.all([
-    requireBalVoie(balId, voieId),
-    requireBalClient(balId).then((client) =>
+    requireBalVoie(codeCommune, balId, voieId),
+    requireBalClient(codeCommune, balId).then((client) =>
       findBaseLocaleToponymes({
         client,
         path: { baseLocaleId: balId },

@@ -124,6 +124,31 @@ export async function resolveCommuneFromSiret(
   };
 }
 
+/**
+ * Nom officiel d'une commune (geo.api.gouv.fr), mis en cache une journée.
+ * null si l'API ne répond pas : l'appelant affiche alors le code INSEE.
+ */
+export async function fetchCommuneNom(
+  codeInsee: string,
+): Promise<string | null> {
+  const url = new URL(
+    `https://geo.api.gouv.fr/communes/${encodeURIComponent(codeInsee)}`,
+  );
+  url.searchParams.set("fields", "nom");
+  try {
+    const res = await fetch(url, {
+      headers: { Accept: "application/json" },
+      cache: "force-cache",
+      next: { revalidate: 86_400 },
+    });
+    if (!res.ok) return null;
+    const { nom } = (await res.json()) as { nom?: string };
+    return nom ?? null;
+  } catch {
+    return null;
+  }
+}
+
 const contourCache = new Map<string, Feature<Polygon | MultiPolygon>>();
 
 /**

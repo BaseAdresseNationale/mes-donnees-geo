@@ -33,7 +33,7 @@ Next.js 16 App Router + TypeScript, UI `@gouvfr-lasuite/ui-components` (pas ever
 
 - **Base entity** : chaque table métier a `id UUID`, `created_at`, `updated_at`, `deleted_at?`. Suppression = soft-delete (`deleted_at`), toutes les lectures filtrent `deleted_at IS NULL`.
 - Géométrie : colonne JSONB source de vérité + colonne PostGIS dérivée maintenue par trigger. Les migrations PostGIS (extensions, `geometry`, triggers) sont écrites **à la main en SQL** dans `prisma/migrations/` — Prisma ne les diff pas.
-- Routes API : toujours `requireSession` et scoper au `codeInsee` de la session. La validation métier d'un plugin est partagée client/serveur et ré-appliquée côté serveur.
+- Droits : calculés à la connexion depuis l'Espace Opérateur (un service par plugin) et stockés en session (`communes` : code INSEE → plugins). Routes API sous `/api/communes/[codeCommune]/…` avec `authorizeCommuneRequest(code, plugin)` ; pages sous `/[codeCommune]` avec `requireCommuneAccess(code, plugin)`. Toujours scoper à la commune de l'URL après ce contrôle. La validation métier d'un plugin est partagée client/serveur et ré-appliquée côté serveur.
 - Accessibilité RGAA : la carte doit rester utilisable au clavier, avec liste textuelle synchronisée et annonces `aria-live`.
 - `no-alert` est une erreur ESLint : utiliser `useModals` de `@gouvfr-lasuite/ui-components`.
 - Ne jamais éditer `src/generated/**` ni `src/lib/api-bal/generated/**`.

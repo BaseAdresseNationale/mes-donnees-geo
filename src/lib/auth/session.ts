@@ -16,11 +16,6 @@ export interface SessionUser {
   communes: CommunePlugins;
   /** Date (ms) du dernier appel à l'Espace Opérateur. */
   entitlementsCheckedAt: number;
-  /**
-   * Commune active. Transitoire : sera remplacée par la commune de l'URL
-   * quand toute l'application sera multi-commune.
-   */
-  communeInsee: string;
   scopes: string[];
   idToken?: string;
 }

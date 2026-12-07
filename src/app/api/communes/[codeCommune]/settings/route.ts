@@ -7,7 +7,6 @@ import {
   getCommuneSettings,
   upsertCommuneSettings,
 } from "@/lib/db/commune-settings";
-import { listAllPlugins } from "@/plugins/registry";
 
 export async function GET(
   _request: Request,
@@ -40,24 +39,28 @@ export async function PUT(
     return NextResponse.json({ error: "JSON invalide" }, { status: 400 });
   }
 
-  const knownIds = new Set(listAllPlugins().map((p) => p.id));
+  // L'agent ne règle que les plugins auxquels il a accès sur cette commune
+  const allowedIds = new Set<string>(session.communes[codeCommune]);
   let disabledPlugins: string[] | undefined;
   if (body.disabledPlugins !== undefined) {
     if (
       !Array.isArray(body.disabledPlugins) ||
       !body.disabledPlugins.every(
-        (id): id is string => typeof id === "string" && knownIds.has(id),
+        (id): id is string => typeof id === "string" && allowedIds.has(id),
       )
     ) {
       return NextResponse.json(
         {
           error:
-            "disabledPlugins doit contenir des identifiants de plugins connus.",
+            "disabledPlugins doit contenir des plugins autorisés sur cette commune.",
         },
         { status: 422 },
       );
     }
-    disabledPlugins = Array.from(new Set(body.disabledPlugins));
+    // Les plugins hors de ses droits gardent leur état actuel
+    const current = await getCommuneSettings(codeCommune);
+    const kept = current.disabledPlugins.filter((id) => !allowedIds.has(id));
+    disabledPlugins = Array.from(new Set([...kept, ...body.disabledPlugins]));
   }
 
   const updated = await upsertCommuneSettings(codeCommune, {

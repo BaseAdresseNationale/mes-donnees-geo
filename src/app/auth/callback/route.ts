@@ -7,6 +7,7 @@ import {
 } from "@/lib/auth/oidc-transient";
 import { setSession, type SessionUser } from "@/lib/auth/session";
 import { setAccessDenied } from "@/lib/auth/access-denied";
+import { homePath } from "@/lib/auth/commune-access";
 import {
   resolveAccess,
   type PluginEntitlements,
@@ -161,7 +162,6 @@ export async function GET(request: Request): Promise<Response> {
     });
   }
 
-  const codesCommunes = Object.keys(access.communes).sort();
   const session: SessionUser = {
     sub: userinfo.sub,
     email: userinfo.email,
@@ -170,7 +170,6 @@ export async function GET(request: Request): Promise<Response> {
     siret: userinfo.siret,
     communes: access.communes,
     entitlementsCheckedAt: Date.now(),
-    communeInsee: codesCommunes[0],
     scopes: [],
     idToken: tokens.id_token,
   };
@@ -178,10 +177,8 @@ export async function GET(request: Request): Promise<Response> {
   await setSession(session);
   await clearOidcTransient();
 
-  return NextResponse.redirect(
-    resolveAppUrl(request, `/${session.communeInsee}`),
-    {
-      status: 303,
-    },
-  );
+  // Une seule commune : directement sur elle, sinon choix de la commune
+  return NextResponse.redirect(resolveAppUrl(request, homePath(session)), {
+    status: 303,
+  });
 }

@@ -1,11 +1,16 @@
 import { redirect } from "next/navigation";
-import { requireSession } from "@/lib/auth/session";
+import { requireCommuneAccess } from "@/lib/auth/commune-access";
 import { getCommuneBalsForClient } from "@/lib/api-bal/bal-access";
 
-export default async function AdressesPage() {
-  const session = await requireSession();
+export default async function AdressesPage({
+  params,
+}: {
+  params: Promise<{ codeCommune: string }>;
+}) {
+  const { codeCommune } = await params;
+  const session = await requireCommuneAccess(codeCommune, "adresses");
   // Liste déjà en cache après l'appel du layout, triée du plus récent au plus ancien
-  const bals = await getCommuneBalsForClient(session, session.communeInsee);
+  const bals = await getCommuneBalsForClient(session, codeCommune);
 
   // Par défaut : la BAL publiée, sinon le brouillon le plus récent
   const defaultBal =
@@ -13,7 +18,7 @@ export default async function AdressesPage() {
     bals?.find((bal) => bal.status === "draft");
 
   if (defaultBal) {
-    redirect(`/${session.communeInsee}/adresses/${defaultBal.id}`);
+    redirect(`/${codeCommune}/adresses/${defaultBal.id}`);
   }
 
   return <div>Sélectionnez une Base Adresse Locale</div>;

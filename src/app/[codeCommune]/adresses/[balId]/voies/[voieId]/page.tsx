@@ -13,8 +13,8 @@ export default async function VoiePage({
   const voieHref = `/${codeCommune}/adresses/${balId}/voies/${voieId}`;
 
   const [voie, { data: numeros }] = await Promise.all([
-    requireBalVoie(balId, voieId),
-    requireBalClient(balId).then((client) =>
+    requireBalVoie(codeCommune, balId, voieId),
+    requireBalClient(codeCommune, balId).then((client) =>
       findVoieNumeros({ client, path: { voieId }, throwOnError: true }),
     ),
   ]);

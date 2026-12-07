@@ -1,3 +1,4 @@
+import { notFound, redirect } from "next/navigation";
 import { NextResponse } from "next/server";
 import type { EspaceOperateurPluginId } from "@/lib/espace-operateur/access";
 import { isValidInseeCode } from "@/lib/geo/commune";
@@ -44,4 +45,30 @@ export async function authorizeCommuneRequest(
     );
   }
   return session;
+}
+
+/**
+ * Pour les pages et layouts sous /[codeCommune] : la session si elle a accès
+ * à la commune (et au plugin). Sans session : retour à l'accueil. Commune ou
+ * plugin non autorisé : 404, sans indiquer si la commune existe.
+ */
+export async function requireCommuneAccess(
+  codeCommune: string,
+  pluginId?: EspaceOperateurPluginId,
+): Promise<SessionUser> {
+  const session = await getSession();
+  if (!session) redirect("/");
+  if (
+    !isValidInseeCode(codeCommune) ||
+    !hasCommuneAccess(session, codeCommune, pluginId)
+  ) {
+    notFound();
+  }
+  return session;
+}
+
+/** Page d'arrivée après connexion : la commune s'il n'y en a qu'une. */
+export function homePath(session: SessionUser): string {
+  const codes = Object.keys(session.communes);
+  return codes.length === 1 ? `/${codes[0]}` : "/communes";
 }
