@@ -49,7 +49,7 @@ export default async function CommuneLayout({
       <CommuneProvider
         value={{
           codeInsee: codeCommune,
-          nom: session.communeName,
+          nom: contour?.properties?.nom ?? codeCommune,
           contour,
           plugins,
         }}

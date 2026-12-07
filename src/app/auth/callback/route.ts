@@ -6,6 +6,12 @@ import {
   readOidcTransient,
 } from "@/lib/auth/oidc-transient";
 import { setSession, type SessionUser } from "@/lib/auth/session";
+import { setAccessDenied } from "@/lib/auth/access-denied";
+import {
+  resolveAccess,
+  type PluginEntitlements,
+} from "@/lib/espace-operateur/access";
+import { fetchAllEntitlements } from "@/lib/espace-operateur/entitlements";
 import { NotACommuneError, resolveCommuneFromSiret } from "@/lib/geo/commune";
 import { resolveAppUrl } from "@/lib/http/request-url";
 
@@ -17,6 +23,8 @@ interface ProConnectUserInfo {
   family_name?: string;
   siret?: string;
   belonging_population?: string;
+  /** Fournisseur d'identité, permet à l'EO de valider le SIRET. */
+  idp_id?: string;
 }
 
 function errorRedirect(
@@ -95,26 +103,74 @@ export async function GET(request: Request): Promise<Response> {
     return errorRedirect(request, "missing_siret");
   }
 
-  let commune;
-  try {
-    commune = await resolveCommuneFromSiret(userinfo.siret);
-  } catch (err) {
+  if (!userinfo.email) {
     await clearOidcTransient();
-    if (err instanceof NotACommuneError) {
-      return errorRedirect(request, "not_a_commune", err.message);
-    }
-    const msg = err instanceof Error ? err.message : "erreur inconnue";
-    return errorRedirect(request, "siret_resolution_failed", msg);
+    return errorRedirect(request, "missing_email");
   }
 
+  // Droits par plugin auprès de l'Espace Opérateur
+  let entitlements: PluginEntitlements;
+  try {
+    entitlements = await fetchAllEntitlements({
+      siret: userinfo.siret,
+      email: userinfo.email,
+      idpId: userinfo.idp_id,
+    });
+  } catch (err) {
+    await clearOidcTransient();
+    console.error("Échec de l'appel à l'Espace Opérateur:", err);
+    return errorRedirect(request, "entitlements_failed");
+  }
+
+  // Voies locales : droit sur la commune de l'organisation, dont le code
+  // INSEE est résolu depuis le SIRET (absent de la réponse de l'EO)
+  let organizationCommune: string | null = null;
+  const voiesLocales = entitlements["voies-locales"];
+  if (
+    voiesLocales?.entitlements.can_access &&
+    voiesLocales.organization?.type === "commune"
+  ) {
+    try {
+      organizationCommune = (await resolveCommuneFromSiret(userinfo.siret))
+        .codeInsee;
+    } catch (err) {
+      if (!(err instanceof NotACommuneError)) {
+        await clearOidcTransient();
+        const msg = err instanceof Error ? err.message : "erreur inconnue";
+        return errorRedirect(request, "siret_resolution_failed", msg);
+      }
+    }
+  }
+
+  const access = resolveAccess(entitlements, organizationCommune);
+  if (access.status === "invalid-organization") {
+    await clearOidcTransient();
+    return errorRedirect(request, "invalid_organization");
+  }
+  if (access.status === "no-commune") {
+    await clearOidcTransient();
+    const organization = Object.values(entitlements).find(
+      (r) => r.organization,
+    )?.organization;
+    await setAccessDenied(
+      organization?.name ?? null,
+      access.potentialOperators,
+    );
+    return NextResponse.redirect(resolveAppUrl(request, "/acces-refuse"), {
+      status: 303,
+    });
+  }
+
+  const codesCommunes = Object.keys(access.communes).sort();
   const session: SessionUser = {
     sub: userinfo.sub,
-    email: userinfo.email ?? "",
+    email: userinfo.email,
     givenName: userinfo.given_name ?? "",
     familyName: userinfo.usual_name ?? userinfo.family_name ?? "",
-    communeSiret: commune.siret,
-    communeInsee: commune.codeInsee,
-    communeName: commune.nom,
+    siret: userinfo.siret,
+    communes: access.communes,
+    entitlementsCheckedAt: Date.now(),
+    communeInsee: codesCommunes[0],
     scopes: [],
     idToken: tokens.id_token,
   };
@@ -123,7 +179,7 @@ export async function GET(request: Request): Promise<Response> {
   await clearOidcTransient();
 
   return NextResponse.redirect(
-    resolveAppUrl(request, `/${commune.codeInsee}`),
+    resolveAppUrl(request, `/${session.communeInsee}`),
     {
       status: 303,
     },

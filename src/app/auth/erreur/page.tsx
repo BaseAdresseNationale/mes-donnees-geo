@@ -6,9 +6,12 @@ const MESSAGES: Record<string, string> = {
   oidc_exchange_failed: "L'échange avec ProConnect a échoué.",
   missing_siret:
     "Votre profil ProConnect ne contient pas de SIRET. Impossible d'identifier votre commune.",
+  missing_email: "Votre profil ProConnect ne contient pas d'adresse e-mail.",
+  entitlements_failed:
+    "Impossible de vérifier vos droits auprès de l'Espace Opérateur. Merci de réessayer plus tard.",
+  invalid_organization:
+    "Le SIRET transmis par votre fournisseur d'identité n'a pas pu être validé par l'Espace Opérateur.",
   siret_resolution_failed: "Impossible de résoudre le SIRET auprès du répertoire des entreprises.",
-  not_a_commune:
-    "Accès réservé aux communes. L'organisation rattachée à votre profil ProConnect n'est pas identifiée comme une commune (catégorie juridique 7210).",
 };
 
 export const metadata = {
