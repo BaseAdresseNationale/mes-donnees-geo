@@ -4,11 +4,10 @@ import {
   type CommuneRouteParams,
 } from "@/lib/auth/commune-access";
 import { createCommuneBal, listCommuneBals } from "@/lib/api-bal/bal-access";
-import { stripToken } from "@/lib/api-bal/proxy";
 
 const NOM_MAX_LENGTH = 200;
 
-// Liste des BAL de la commune (sans les tokens).
+// Liste des BAL de la commune.
 export async function GET(
   _request: Request,
   { params }: CommuneRouteParams,
@@ -18,8 +17,8 @@ export async function GET(
   if (session instanceof Response) return session;
 
   try {
-    const bals = await listCommuneBals(session, codeCommune);
-    return NextResponse.json(stripToken(bals));
+    const bals = await listCommuneBals(codeCommune);
+    return NextResponse.json(bals);
   } catch (error) {
     console.error("[api/adresses/bases-locales] GET", error);
     return NextResponse.json(
@@ -30,7 +29,8 @@ export async function GET(
 }
 
 // Création d'une BAL pour la commune de l'URL (droits vérifiés) : seul le nom
-// vient du corps de la requête, l'email est tiré de la session.
+// vient du corps de la requête ; l'API reçoit un JWT de délégation de la
+// commune, signé avec l'identité de la session.
 export async function POST(
   request: Request,
   { params }: CommuneRouteParams,
@@ -54,7 +54,7 @@ export async function POST(
 
   try {
     const bal = await createCommuneBal(session, codeCommune, nom.trim());
-    return NextResponse.json(stripToken(bal), { status: 201 });
+    return NextResponse.json(bal, { status: 201 });
   } catch (error) {
     console.error("[api/adresses/bases-locales] POST", error);
     return NextResponse.json(

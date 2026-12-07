@@ -8,7 +8,7 @@ Outil cartographique pour que les communes éditent leurs données géographique
 npm install            # npm uniquement (package-lock) ; postinstall génère le client Prisma
 cp .env.example .env.local
 docker compose up -d   # PostgreSQL 16 + PostGIS
-npm run dev            # login ProConnect stubbé en dev
+npm run dev            # login ProConnect (intégration) + Espace Opérateur
 npm run build
 npm run lint
 npm run typecheck

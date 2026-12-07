@@ -8,14 +8,12 @@ import styles from "./BalSelect.module.css";
 const STATUS_LABELS: Record<BaseLocale["status"], string> = {
   draft: "Brouillon",
   published: "Publiée",
-  demo: "Démo",
   replaced: "Remplacée",
 };
 
 const STATUS_BADGE_TYPES = {
   draft: "neutral",
   published: "success",
-  demo: "info",
   replaced: "warning",
 } as const satisfies Record<BaseLocale["status"], string>;
 

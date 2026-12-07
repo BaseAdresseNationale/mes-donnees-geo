@@ -8,9 +8,9 @@ export default async function AdressesPage({
   params: Promise<{ codeCommune: string }>;
 }) {
   const { codeCommune } = await params;
-  const session = await requireCommuneAccess(codeCommune, "adresses");
+  await requireCommuneAccess(codeCommune, "adresses");
   // Liste déjà en cache après l'appel du layout, triée du plus récent au plus ancien
-  const bals = await getCommuneBalsForClient(session, codeCommune);
+  const bals = await getCommuneBalsForClient(codeCommune);
 
   // Par défaut : la BAL publiée, sinon le brouillon le plus récent
   const defaultBal =

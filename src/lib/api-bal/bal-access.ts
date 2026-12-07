@@ -1,40 +1,38 @@
 import "server-only";
 import type { SessionUser } from "@/lib/auth/session";
-import { createClient, createConfig } from "./generated/client";
-import {
-  createBaseLocale,
-  findCommuneBasesLocalesWithToken,
-} from "./generated/sdk.gen";
-import type { BaseLocale } from "./generated/types.gen";
-import { stripToken } from "./proxy";
-import {
-  createServerBalClient,
-  createTrustedClient,
-  mesAdressesApiUrl,
-} from "./server-client";
+import { createBaseLocale, searchBaseLocale } from "./generated/sdk.gen";
+import type { BaseLocale, ExtendedBaseLocaleDto } from "./generated/types.gen";
+import { createDelegatedClient, createPublicClient } from "./server-client";
 
-// Durée pendant laquelle on réutilise la liste des BAL (et leurs tokens)
-// d'une commune avant de la redemander à mes-adresses-api.
+// Les fonctions de ce module supposent que l'accès de la session à la
+// commune (plugin adresses) a été vérifié par l'appelant
+// (requireCommuneAccess / authorizeCommuneRequest). mes-adresses-api refait de
+// toute façon le contrôle : le JWT n'ouvre les droits que sur sa commune.
+
+// Durée pendant laquelle on réutilise la liste des BAL d'une commune avant de
+// la redemander à mes-adresses-api.
 const CACHE_TTL_MS = 60_000;
+// Maximum autorisé par la recherche de l'API (une commune en a bien moins)
+const SEARCH_LIMIT = "100";
 
 interface CacheEntry {
   expiresAt: number;
   // On stocke la promesse : deux requêtes simultanées pour la même commune
   // ne déclenchent qu'un seul appel à l'API.
-  bals: Promise<BaseLocale[]>;
+  bals: Promise<ExtendedBaseLocaleDto[]>;
 }
 
-// Cache en mémoire du processus Node, clé = code INSEE.
-// Les tokens restent côté serveur : ils ne vont jamais dans le cookie.
+// Cache en mémoire du processus Node, clé = code INSEE. Données publiques.
 const cache = new Map<string, CacheEntry>();
 
 async function fetchCommuneBals(
-  session: SessionUser,
   codeCommune: string,
-): Promise<BaseLocale[]> {
-  const { data, error, response } = await findCommuneBasesLocalesWithToken({
-    client: createTrustedClient(session.email),
-    path: { codeCommune },
+): Promise<ExtendedBaseLocaleDto[]> {
+  // Recherche publique : les BAL ne contiennent plus aucun secret (et une
+  // BAL supprimée l'est définitivement, sans corbeille)
+  const { data, error, response } = await searchBaseLocale({
+    client: createPublicClient(),
+    query: { commune: codeCommune, limit: SEARCH_LIMIT },
   });
 
   if (error || !data) {
@@ -43,39 +41,33 @@ async function fetchCommuneBals(
     );
   }
 
-  return data;
+  return data.results;
 }
 
-// Liste des BAL (token inclus) d'une commune. L'accès de la session à cette
-// commune doit avoir été vérifié par l'appelant.
+// Liste des BAL (non supprimées) d'une commune.
 export async function listCommuneBals(
-  session: SessionUser,
   codeCommune: string,
-): Promise<BaseLocale[]> {
-  const key = codeCommune;
-  const cached = cache.get(key);
+): Promise<ExtendedBaseLocaleDto[]> {
+  const cached = cache.get(codeCommune);
   if (cached && cached.expiresAt > Date.now()) {
     return cached.bals;
   }
 
-  const bals = fetchCommuneBals(session, codeCommune);
-  cache.set(key, { expiresAt: Date.now() + CACHE_TTL_MS, bals });
+  const bals = fetchCommuneBals(codeCommune);
+  cache.set(codeCommune, { expiresAt: Date.now() + CACHE_TTL_MS, bals });
   // En cas d'erreur, on ne garde pas la promesse rejetée en cache.
-  bals.catch(() => cache.delete(key));
+  bals.catch(() => cache.delete(codeCommune));
 
   return bals;
 }
 
-// BAL de la commune, prêtes à être envoyées au navigateur :
-// tokens retirés, plus récentes en premier. null si l'API est indisponible.
+// BAL de la commune pour le navigateur, plus récentes en premier.
+// null si l'API est indisponible.
 export async function getCommuneBalsForClient(
-  session: SessionUser,
   codeCommune: string,
-): Promise<BaseLocale[] | null> {
+): Promise<ExtendedBaseLocaleDto[] | null> {
   try {
-    const bals = stripToken(
-      await listCommuneBals(session, codeCommune),
-    ) as BaseLocale[];
+    const bals = await listCommuneBals(codeCommune);
     return bals.toSorted((a, b) => b.updatedAt.localeCompare(a.updatedAt));
   } catch (error) {
     console.error("[api-bal] récupération des BAL de la commune", error);
@@ -83,48 +75,47 @@ export async function getCommuneBalsForClient(
   }
 }
 
-// Token de la BAL si elle appartient à la commune, sinon null.
-// C'est ce contrôle qui empêche une mairie d'accéder à la BAL d'une autre.
-export async function getBalToken(
-  session: SessionUser,
+// La BAL appartient-elle à la commune ? Une BAL absente du cache (ex : créée
+// depuis mes-adresses il y a moins d'une minute) déclenche un rechargement.
+export async function isCommuneBal(
   codeCommune: string,
   balId: string,
-): Promise<string | null> {
-  const bals = await listCommuneBals(session, codeCommune);
-  return bals.find((bal) => bal.id === balId)?.token ?? null;
+): Promise<boolean> {
+  if ((await listCommuneBals(codeCommune)).some((bal) => bal.id === balId)) {
+    return true;
+  }
+  invalidateCommune(codeCommune);
+  return (await listCommuneBals(codeCommune)).some((bal) => bal.id === balId);
 }
 
-// Client authentifié avec le token de la BAL, à passer aux fonctions du SDK
-// généré (option `client`). null si la BAL n'appartient pas à la commune.
+// Client délégué pour la commune, à passer aux fonctions du SDK généré
+// (option `client`). null si la BAL n'appartient pas à la commune.
 export async function getServerBalClient(
   session: SessionUser,
   codeCommune: string,
   balId: string,
-): Promise<ReturnType<typeof createServerBalClient> | null> {
-  const token = await getBalToken(session, codeCommune, balId);
-  return token ? createServerBalClient(token) : null;
+): Promise<ReturnType<typeof createDelegatedClient> | null> {
+  return (await isCommuneBal(codeCommune, balId))
+    ? createDelegatedClient(session, codeCommune)
+    : null;
 }
 
-// À appeler quand l'API refuse un token issu du cache (ex : token renouvelé
-// depuis mes-adresses) ou après une création de BAL.
 export function invalidateCommune(codeInsee: string): void {
   cache.delete(codeInsee);
 }
 
-// Crée une BAL pour la commune, avec l'email de l'agent (tiré de la session).
-// L'accès de la session à cette commune doit avoir été vérifié par l'appelant.
+// Crée une BAL pour la commune, avec un JWT de délégation de cette commune :
+// la création n'est plus publique côté API.
 export async function createCommuneBal(
   session: SessionUser,
   codeCommune: string,
   nom: string,
 ): Promise<BaseLocale> {
   const { data, error, response } = await createBaseLocale({
-    // Route publique de l'API : pas besoin de secret ni de token
-    client: createClient(createConfig({ baseUrl: mesAdressesApiUrl() })),
+    client: createDelegatedClient(session, codeCommune),
     body: {
       nom,
       commune: codeCommune,
-      emails: [session.email],
       otherBalPublishedIgnored: false,
     },
   });

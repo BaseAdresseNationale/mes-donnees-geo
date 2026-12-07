@@ -2,7 +2,7 @@
 
 import { type Client, type ClientMeta, formDataBodySerializer, type Options as Options2, type RequestResult, type TDataShape } from './client';
 import { client } from './client.gen';
-import type { CertifyVoieNumerosData, CertifyVoieNumerosResponses, ConvertToToponymeData, ConvertToToponymeResponses, CreateBaseLocaleData, CreateBaseLocaleDemoData, CreateBaseLocaleDemoResponses, CreateBaseLocaleResponses, CreateHabilitationData, CreateHabilitationResponses, CreateNumeroData, CreateNumeroResponses, CreateToponymeData, CreateToponymeResponses, CreateVoieData, CreateVoieResponses, DeleteBaseLocaleData, DeleteBaseLocaleResponses, DeleteNumeroData, DeleteNumeroResponses, DeleteNumerosData, DeleteNumerosResponses, DeleteToponymeData, DeleteToponymeResponses, DeleteVoieData, DeleteVoieResponses, FindBalsCreationStatsData, FindBalsCreationStatsResponses, FindBalsStatsData, FindBalsStatsResponses, FindBalsStatusStatsData, FindBalsStatusStatsResponses, FindBaseLocaleData, FindBaseLocaleEventsData, FindBaseLocaleEventsResponses, FindBaseLocaleParcellesData, FindBaseLocaleParcellesResponses, FindBaseLocaleResponses, FindBaseLocaleSyncedEventsData, FindBaseLocaleSyncedEventsResponses, FindBaseLocaleToponymesData, FindBaseLocaleToponymesResponses, FindBaseLocaleVoiesData, FindBaseLocaleVoiesResponses, FindCommuneBasesLocalesWithTokenData, FindCommuneBasesLocalesWithTokenResponses, FindCommuneData, FindCommuneResponses, FindFilairesVoiesGeoJsonData, FindFilairesVoiesGeoJsonResponses, FindHabilitationData, FindHabilitationResponses, FindIsValidData, FindIsValidResponses, FindManyBaseLocalesData, FindManyBaseLocalesResponses, FindNumeroData, FindNumeroResponses, FindNumerosData, FindNumerosResponses, FindToponymeData, FindToponymeNumerosData, FindToponymeNumerosResponses, FindToponymeResponses, FindVoieData, FindVoieMetasByBalData, FindVoieMetasByBalResponses, FindVoieMetasData, FindVoieMetasResponses, FindVoieNumerosData, FindVoieNumerosResponses, FindVoieResponses, FusionCommunesData, FusionCommunesResponses, FusionVoiesData, FusionVoiesResponses, GenerateArreteDeNumerotation2Data, GenerateArreteDeNumerotation2Responses, GenerateArreteDeNumerotationData, GenerateArreteDeNumerotationResponses, GenerateCertificatData, GenerateCertificatResponses, GetBaseLocaleTileData, GetBaseLocaleTileResponses, GetCsvBalData, GetCsvBalResponses, GetCsvVoiesData, GetCsvVoiesResponses, GetReportData, GetReportResponses, GetRepublishCommunesReportData, GetRepublishCommunesReportResponses, IsPopulatingBaseLocaleData, IsPopulatingBaseLocaleResponses, PauseBaseLocaleData, PauseBaseLocaleResponses, PopulateBaseLocaleData, PopulateBaseLocaleResponses, PublishBaseLocaleData, PublishBaseLocaleResponses, RecoveryBaseLocaleData, RecoveryBasesLocalesByCommuneData, RecoveryBasesLocalesByCommuneResponses, RecoveryBasesLocalesData, RecoveryBasesLocalesResponses, RenewTokenBaseLocaleData, RenewTokenBaseLocaleResponses, RepublishCommunesData, RepublishCommunesResponses, ResumeBaseLocaleData, ResumeBaseLocaleResponses, SearchBaseLocaleData, SearchBaseLocaleResponses, SearchNumerosInPolygonData, SearchNumerosInPolygonResponses, SendPinCodeHabilitationData, SendPinCodeHabilitationResponses, SyncIdsBanPublishData, SyncIdsBanPublishResponses, UpdateBaseLocaleData, UpdateBaseLocaleDemoToDraftData, UpdateBaseLocaleDemoToDraftResponses, UpdateBaseLocaleResponses, UpdateNumeroData, UpdateNumeroResponses, UpdateNumerosData, UpdateNumerosResponses, UpdateReportData, UpdateReportResponses, UpdateReportsData, UpdateReportsResponses, UpdateToponymeData, UpdateToponymeResponses, UpdateVoieData, UpdateVoieResponses, UploadCsvBalFileData, UploadCsvBalFileResponses, ValidePinCodeHabilitationData, ValidePinCodeHabilitationResponses } from './types.gen';
+import type { CertifyVoieNumerosData, CertifyVoieNumerosResponses, ConvertToToponymeData, ConvertToToponymeResponses, CreateBaseLocaleData, CreateBaseLocaleResponses, CreateHabilitationData, CreateHabilitationResponses, CreateNumeroData, CreateNumeroResponses, CreateToponymeData, CreateToponymeResponses, CreateVoieData, CreateVoieResponses, DeleteBaseLocaleData, DeleteBaseLocaleResponses, DeleteNumeroData, DeleteNumeroResponses, DeleteNumerosData, DeleteNumerosResponses, DeleteToponymeData, DeleteToponymeResponses, DeleteVoieData, DeleteVoieResponses, FindBalsCreationStatsData, FindBalsCreationStatsResponses, FindBalsStatsData, FindBalsStatsResponses, FindBalsStatusStatsData, FindBalsStatusStatsResponses, FindBaseLocaleData, FindBaseLocaleParcellesData, FindBaseLocaleParcellesResponses, FindBaseLocaleResponses, FindBaseLocaleToponymesData, FindBaseLocaleToponymesResponses, FindBaseLocaleVoiesData, FindBaseLocaleVoiesResponses, FindCommuneData, FindCommuneResponses, FindFilairesVoiesGeoJsonData, FindFilairesVoiesGeoJsonResponses, FindHabilitationData, FindHabilitationResponses, FindIsValidData, FindIsValidResponses, FindManyBaseLocalesData, FindManyBaseLocalesResponses, FindNumeroData, FindNumeroResponses, FindNumerosData, FindNumerosResponses, FindToponymeData, FindToponymeNumerosData, FindToponymeNumerosResponses, FindToponymeResponses, FindVoieData, FindVoieMetasByBalData, FindVoieMetasByBalResponses, FindVoieMetasData, FindVoieMetasResponses, FindVoieNumerosData, FindVoieNumerosResponses, FindVoieResponses, FusionCommunesData, FusionCommunesResponses, FusionVoiesData, FusionVoiesResponses, GenerateArreteDeNumerotation2Data, GenerateArreteDeNumerotation2Responses, GenerateArreteDeNumerotationData, GenerateArreteDeNumerotationResponses, GenerateCertificatData, GenerateCertificatResponses, GetBaseLocaleTileData, GetBaseLocaleTileResponses, GetCsvBalData, GetCsvBalResponses, GetCsvVoiesData, GetCsvVoiesResponses, GetReportData, GetReportResponses, GetRepublishCommunesReportData, GetRepublishCommunesReportResponses, IsPopulatingBaseLocaleData, IsPopulatingBaseLocaleResponses, PauseBaseLocaleData, PauseBaseLocaleResponses, PopulateBaseLocaleData, PopulateBaseLocaleResponses, PublishBaseLocaleData, PublishBaseLocaleResponses, RepublishCommunesData, RepublishCommunesResponses, ResumeBaseLocaleData, ResumeBaseLocaleResponses, SearchBaseLocaleData, SearchBaseLocaleResponses, SearchNumerosInPolygonData, SearchNumerosInPolygonResponses, SendPinCodeHabilitationData, SendPinCodeHabilitationResponses, SyncIdsBanPublishData, SyncIdsBanPublishResponses, UpdateBaseLocaleData, UpdateBaseLocaleResponses, UpdateNumeroData, UpdateNumeroResponses, UpdateNumerosData, UpdateNumerosResponses, UpdateReportData, UpdateReportResponses, UpdateReportsData, UpdateReportsResponses, UpdateToponymeData, UpdateToponymeResponses, UpdateVoieData, UpdateVoieResponses, UploadCsvBalFileData, UploadCsvBalFileResponses, ValidePinCodeHabilitationData, ValidePinCodeHabilitationResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -227,19 +227,8 @@ export const findToponymeNumeros = <ThrowOnError extends boolean = false>(option
  * Create a base locale
  */
 export const createBaseLocale = <ThrowOnError extends boolean = false>(options: Options<CreateBaseLocaleData, ThrowOnError>): RequestResult<CreateBaseLocaleResponses, unknown, ThrowOnError> => (options.client ?? client).post<CreateBaseLocaleResponses, unknown, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
     url: '/v2/bases-locales',
-    ...options,
-    headers: {
-        'Content-Type': 'application/json',
-        ...options.headers
-    }
-});
-
-/**
- * Create a base locale
- */
-export const createBaseLocaleDemo = <ThrowOnError extends boolean = false>(options: Options<CreateBaseLocaleDemoData, ThrowOnError>): RequestResult<CreateBaseLocaleDemoResponses, unknown, ThrowOnError> => (options.client ?? client).post<CreateBaseLocaleDemoResponses, unknown, ThrowOnError>({
-    url: '/v2/bases-locales/create-demo',
     ...options,
     headers: {
         'Content-Type': 'application/json',
@@ -250,11 +239,7 @@ export const createBaseLocaleDemo = <ThrowOnError extends boolean = false>(optio
 /**
  * Search BAL by filters
  */
-export const searchBaseLocale = <ThrowOnError extends boolean = false>(options?: Options<SearchBaseLocaleData, ThrowOnError>): RequestResult<SearchBaseLocaleResponses, unknown, ThrowOnError> => (options?.client ?? client).get<SearchBaseLocaleResponses, unknown, ThrowOnError>({
-    security: [{ scheme: 'bearer', type: 'http' }],
-    url: '/v2/bases-locales/search',
-    ...options
-});
+export const searchBaseLocale = <ThrowOnError extends boolean = false>(options?: Options<SearchBaseLocaleData, ThrowOnError>): RequestResult<SearchBaseLocaleResponses, unknown, ThrowOnError> => (options?.client ?? client).get<SearchBaseLocaleResponses, unknown, ThrowOnError>({ url: '/v2/bases-locales/search', ...options });
 
 /**
  * Find Many Bases Locales
@@ -300,19 +285,6 @@ export const updateBaseLocale = <ThrowOnError extends boolean = false>(options: 
 });
 
 /**
- * Update one base locale status to draft
- */
-export const updateBaseLocaleDemoToDraft = <ThrowOnError extends boolean = false>(options: Options<UpdateBaseLocaleDemoToDraftData, ThrowOnError>): RequestResult<UpdateBaseLocaleDemoToDraftResponses, unknown, ThrowOnError> => (options.client ?? client).put<UpdateBaseLocaleDemoToDraftResponses, unknown, ThrowOnError>({
-    security: [{ scheme: 'bearer', type: 'http' }],
-    url: '/v2/bases-locales/{baseLocaleId}/transform-to-draft',
-    ...options,
-    headers: {
-        'Content-Type': 'application/json',
-        ...options.headers
-    }
-});
-
-/**
  * Upload a CSV BAL file
  */
 export const uploadCsvBalFile = <ThrowOnError extends boolean = false>(options: Options<UploadCsvBalFileData, ThrowOnError>): RequestResult<UploadCsvBalFileResponses, unknown, ThrowOnError> => (options.client ?? client).post<UploadCsvBalFileResponses, unknown, ThrowOnError>({
@@ -325,35 +297,6 @@ export const uploadCsvBalFile = <ThrowOnError extends boolean = false>(options: 
         ...options.headers
     }
 });
-
-/**
- * Recover BAL access
- */
-export const recoveryBasesLocales = <ThrowOnError extends boolean = false>(options: Options<RecoveryBasesLocalesData, ThrowOnError>): RequestResult<RecoveryBasesLocalesResponses, unknown, ThrowOnError> => (options.client ?? client).post<RecoveryBasesLocalesResponses, unknown, ThrowOnError>({
-    url: '/v2/bases-locales/recovery',
-    ...options,
-    headers: {
-        'Content-Type': 'application/json',
-        ...options.headers
-    }
-});
-
-/**
- * Recover BAL access by commune
- */
-export const recoveryBasesLocalesByCommune = <ThrowOnError extends boolean = false>(options: Options<RecoveryBasesLocalesByCommuneData, ThrowOnError>): RequestResult<RecoveryBasesLocalesByCommuneResponses, unknown, ThrowOnError> => (options.client ?? client).post<RecoveryBasesLocalesByCommuneResponses, unknown, ThrowOnError>({
-    url: '/v2/bases-locales/recovery/commune',
-    ...options,
-    headers: {
-        'Content-Type': 'application/json',
-        ...options.headers
-    }
-});
-
-/**
- * Restore deleted BAL
- */
-export const recoveryBaseLocale = <ThrowOnError extends boolean = false>(options: Options<RecoveryBaseLocaleData, ThrowOnError>): RequestResult<unknown, unknown, ThrowOnError> => (options.client ?? client).get<unknown, unknown, ThrowOnError>({ url: '/v2/bases-locales/{baseLocaleId}/{token}/recovery', ...options });
 
 /**
  * Populate Base Locale
@@ -374,15 +317,6 @@ export const isPopulatingBaseLocale = <ThrowOnError extends boolean = false>(opt
 });
 
 /**
- * Renew Base Locale token
- */
-export const renewTokenBaseLocale = <ThrowOnError extends boolean = false>(options: Options<RenewTokenBaseLocaleData, ThrowOnError>): RequestResult<RenewTokenBaseLocaleResponses, unknown, ThrowOnError> => (options.client ?? client).post<RenewTokenBaseLocaleResponses, unknown, ThrowOnError>({
-    security: [{ scheme: 'bearer', type: 'http' }],
-    url: '/v2/bases-locales/{baseLocaleId}/token/renew',
-    ...options
-});
-
-/**
  * Find Base_Locale parcelles
  */
 export const findBaseLocaleParcelles = <ThrowOnError extends boolean = false>(options: Options<FindBaseLocaleParcellesData, ThrowOnError>): RequestResult<FindBaseLocaleParcellesResponses, unknown, ThrowOnError> => (options.client ?? client).get<FindBaseLocaleParcellesResponses, unknown, ThrowOnError>({ url: '/v2/bases-locales/{baseLocaleId}/parcelles', ...options });
@@ -393,11 +327,7 @@ export const findBaseLocaleParcelles = <ThrowOnError extends boolean = false>(op
 export const publishBaseLocale = <ThrowOnError extends boolean = false>(options: Options<PublishBaseLocaleData, ThrowOnError>): RequestResult<PublishBaseLocaleResponses, unknown, ThrowOnError> => (options.client ?? client).post<PublishBaseLocaleResponses, unknown, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/v2/bases-locales/{baseLocaleId}/sync/exec',
-    ...options,
-    headers: {
-        'Content-Type': 'application/json',
-        ...options.headers
-    }
+    ...options
 });
 
 /**
@@ -521,34 +451,6 @@ export const createToponyme = <ThrowOnError extends boolean = false>(options: Op
 });
 
 /**
- * Find all events for a Bal
- */
-export const findBaseLocaleEvents = <ThrowOnError extends boolean = false>(options: Options<FindBaseLocaleEventsData, ThrowOnError>): RequestResult<FindBaseLocaleEventsResponses, unknown, ThrowOnError> => (options.client ?? client).get<FindBaseLocaleEventsResponses, unknown, ThrowOnError>({
-    security: [{ scheme: 'bearer', type: 'http' }],
-    url: '/v2/bases-locales/{baseLocaleId}/events',
-    ...options
-});
-
-/**
- * Find all events synced with a given revision for a Bal
- */
-export const findBaseLocaleSyncedEvents = <ThrowOnError extends boolean = false>(options: Options<FindBaseLocaleSyncedEventsData, ThrowOnError>): RequestResult<FindBaseLocaleSyncedEventsResponses, unknown, ThrowOnError> => (options.client ?? client).get<FindBaseLocaleSyncedEventsResponses, unknown, ThrowOnError>({
-    security: [{ scheme: 'bearer', type: 'http' }],
-    url: '/v2/bases-locales/{baseLocaleId}/events/synced',
-    ...options
-});
-
-/**
- * Get Bal csv file
- */
-export const getCsvBal = <ThrowOnError extends boolean = false>(options: Options<GetCsvBalData, ThrowOnError>): RequestResult<GetCsvBalResponses, unknown, ThrowOnError> => (options.client ?? client).get<GetCsvBalResponses, unknown, ThrowOnError>({ url: '/v2/bases-locales/{baseLocaleId}/csv', ...options });
-
-/**
- * Get voies csv file
- */
-export const getCsvVoies = <ThrowOnError extends boolean = false>(options: Options<GetCsvVoiesData, ThrowOnError>): RequestResult<GetCsvVoiesResponses, unknown, ThrowOnError> => (options.client ?? client).get<GetCsvVoiesResponses, unknown, ThrowOnError>({ url: '/v2/bases-locales/{baseLocaleId}/voies/csv', ...options });
-
-/**
  * Find habiliation is Valid
  */
 export const findIsValid = <ThrowOnError extends boolean = false>(options: Options<FindIsValidData, ThrowOnError>): RequestResult<FindIsValidResponses, unknown, ThrowOnError> => (options.client ?? client).get<FindIsValidResponses, unknown, ThrowOnError>({ url: '/v2/bases-locales/{baseLocaleId}/habilitation/is-valid', ...options });
@@ -596,6 +498,16 @@ export const validePinCodeHabilitation = <ThrowOnError extends boolean = false>(
         ...options.headers
     }
 });
+
+/**
+ * Get Bal csv file
+ */
+export const getCsvBal = <ThrowOnError extends boolean = false>(options: Options<GetCsvBalData, ThrowOnError>): RequestResult<GetCsvBalResponses, unknown, ThrowOnError> => (options.client ?? client).get<GetCsvBalResponses, unknown, ThrowOnError>({ url: '/v2/bases-locales/{baseLocaleId}/csv', ...options });
+
+/**
+ * Get voies csv file
+ */
+export const getCsvVoies = <ThrowOnError extends boolean = false>(options: Options<GetCsvVoiesData, ThrowOnError>): RequestResult<GetCsvVoiesResponses, unknown, ThrowOnError> => (options.client ?? client).get<GetCsvVoiesResponses, unknown, ThrowOnError>({ url: '/v2/bases-locales/{baseLocaleId}/voies/csv', ...options });
 
 /**
  * Get tile (with voies and numeros features)
@@ -706,13 +618,4 @@ export const updateReports = <ThrowOnError extends boolean = false>(options: Opt
         'Content-Type': 'application/json',
         ...options.headers
     }
-});
-
-/**
- * Find all bases locales of a commune, token included (trusted clients only)
- */
-export const findCommuneBasesLocalesWithToken = <ThrowOnError extends boolean = false>(options: Options<FindCommuneBasesLocalesWithTokenData, ThrowOnError>): RequestResult<FindCommuneBasesLocalesWithTokenResponses, unknown, ThrowOnError> => (options.client ?? client).get<FindCommuneBasesLocalesWithTokenResponses, unknown, ThrowOnError>({
-    security: [{ name: 'x-client-secret', type: 'apiKey' }],
-    url: '/v2/trusted-client/communes/{codeCommune}/bases-locales',
-    ...options
 });
