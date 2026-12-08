@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getSession } from "@/lib/auth/session";
-import { fetchCommuneNom } from "@/lib/geo/commune";
+import { fetchCommuneName } from "@/lib/geo/commune";
 import { listAllPlugins } from "@/plugins/registry";
 
 export const metadata = {
@@ -18,7 +18,7 @@ export default async function CommunesPage() {
   const communes = await Promise.all(
     Object.entries(session.communes).map(async ([code, plugins]) => ({
       code,
-      nom: (await fetchCommuneNom(code)) ?? code,
+      nom: (await fetchCommuneName(code).catch(() => null)) ?? code,
       plugins: plugins.map((id) => pluginLabels.get(id) ?? id),
     })),
   );

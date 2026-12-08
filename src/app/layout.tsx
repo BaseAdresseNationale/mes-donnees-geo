@@ -1,6 +1,7 @@
+import { MatomoAnalytics } from "@/components/analytics/MatomoAnalytics";
 import { ThemeContextProvider } from "@/contexts/ThemeContext";
 import type { Metadata } from "next";
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
 
 import "@gouvfr-lasuite/ui-components/style";
 import "@gouvfr-lasuite/ui-components/fonts/roboto";
@@ -21,6 +22,9 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="fr">
       <body>
+        <Suspense fallback={null}>
+          <MatomoAnalytics />
+        </Suspense>
         <ThemeContextProvider>{children}</ThemeContextProvider>
       </body>
     </html>

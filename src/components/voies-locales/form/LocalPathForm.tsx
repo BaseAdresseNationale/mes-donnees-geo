@@ -51,6 +51,7 @@ import MapContext from "@/contexts/MapContext";
 import { MERGE_TOLERANCE_METERS, metersBetween } from "../useLocalPathDrawer";
 import Link from "next/link";
 import { communeApiUrl } from "@/lib/http/commune-api";
+import { trackEvent } from "@/lib/analytics/matomo";
 
 interface LocalPathFormProps {
   codeCommune: string;
@@ -481,6 +482,7 @@ export function LocalPathForm({
             ),
           );
         }
+        trackEvent({ category: "voies-locales", action: "defusion" });
         toast("Les segments ont été défusionnés.", VariantType.SUCCESS, {
           duration: 5000,
         });
@@ -533,6 +535,18 @@ export function LocalPathForm({
             ),
           );
         }
+        trackEvent({
+          category: "voies-locales",
+          action: isEdit ? "modification" : "creation",
+        });
+        if (drawer.mergedPathIds.length > 0) {
+          trackEvent({
+            category: "voies-locales",
+            action: "fusion",
+            name: "voies fusionnées",
+            value: drawer.mergedPathIds.length,
+          });
+        }
         toast("Voie enregistrée avec succès.", VariantType.SUCCESS, {
           duration: 5000,
         });
@@ -572,6 +586,7 @@ export function LocalPathForm({
           notifyError(await readError(res, "La suppression a échoué."));
           return;
         }
+        trackEvent({ category: "voies-locales", action: "suppression" });
         toast("Voie supprimée.", VariantType.SUCCESS, { duration: 5000 });
         router.push(`/${codeCommune}/voies-locales`);
       } catch {

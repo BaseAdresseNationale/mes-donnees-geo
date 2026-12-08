@@ -67,8 +67,12 @@ export async function requireCommuneAccess(
   return session;
 }
 
-/** Page d'arrivée après connexion : la commune s'il n'y en a qu'une. */
+/**
+ * Page d'arrivée après connexion : la commune s'il n'y en a qu'une, sinon le
+ * choix de la commune (/admin pour l'équipe support).
+ */
 export function homePath(session: SessionUser): string {
   const codes = Object.keys(session.communes);
-  return codes.length === 1 ? `/${codes[0]}` : "/communes";
+  if (codes.length === 1) return `/${codes[0]}`;
+  return session.superAdmin ? "/admin" : "/communes";
 }

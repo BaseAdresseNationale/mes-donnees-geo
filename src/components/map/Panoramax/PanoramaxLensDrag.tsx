@@ -14,6 +14,7 @@ import {
 } from "./panoramax.layers";
 import styles from "./PanoramaxLensDrag.module.css";
 import Image from "next/image";
+import { trackEvent } from "@/lib/analytics/matomo";
 
 const DRAG_THRESHOLD_PX = 5;
 const DIVE_TARGET_ZOOM = 20;
@@ -276,6 +277,7 @@ export function PanoramaxLensDrag() {
         // Remember the module the user came from so the viewer returns there.
         setReturnPath(pathnameRef.current);
         setIsDiving(true);
+        trackEvent({ category: "carte", action: "panoramax-ouverture" });
         const onMoveEnd = async () => {
           m.off("moveend", onMoveEnd);
           let pictureId: string | null = knownPictureId;

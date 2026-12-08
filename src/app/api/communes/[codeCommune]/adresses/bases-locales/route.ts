@@ -39,6 +39,16 @@ export async function POST(
   const session = await authorizeCommuneRequest(codeCommune, "adresses");
   if (session instanceof Response) return session;
 
+  // Pas de création de BAL en mode support (repris de main). La raison
+  // d'origine (email de l'agent support enregistré comme administrateur de la
+  // BAL) a disparu avec les emails de BAL : à confirmer.
+  if (session.superAdmin) {
+    return NextResponse.json(
+      { error: "Création de BAL impossible en mode support" },
+      { status: 403 },
+    );
+  }
+
   let body: unknown;
   try {
     body = await request.json();

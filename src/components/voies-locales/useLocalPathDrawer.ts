@@ -23,6 +23,7 @@ import {
 import type { LocalPath, LocalPathSegment } from "./types";
 import DrawContext from "@/contexts/DrawContext";
 import { keepSnappedCleabs, snapToBdTopo } from "./bd-topo-snap";
+import { createBdTopoRouter, type BdTopoRouter } from "./bd-topo-routing";
 
 type CartesianPoint = { x: number; y: number };
 
@@ -285,6 +286,7 @@ export function useLocalPathDrawer(
   const errorTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Cleabs BD TOPO des points aimantés pendant le tracé en cours (clé "lng,lat").
   const snappedRefsRef = useRef(new Map<string, string>());
+  const routerRef = useRef<BdTopoRouter | null>(null);
 
   useEffect(() => {
     segmentsRef.current = segments;
@@ -322,15 +324,51 @@ export function useLocalPathDrawer(
 
   // Cleabs des sommets du segment qui ont été aimantés sur la BD TOPO, puis
   // remise à zéro du registre (un registre par tracé).
-  const takeSnappedRef = useCallback((coords: Position[]): string | null => {
-    const refs = new Set<string>();
-    for (const c of coords) {
-      const ref = snappedRefsRef.current.get(`${c[0]},${c[1]}`);
-      if (ref) refs.add(ref);
-    }
-    snappedRefsRef.current.clear();
-    return refs.size > 0 ? [...refs].join(",") : null;
-  }, []);
+  const takeSnappedRef = useCallback(
+    (coords: Position[], routedCleabs: string[] = []): string | null => {
+      const refs = new Set<string>();
+      for (const c of coords) {
+        const ref = snappedRefsRef.current.get(`${c[0]},${c[1]}`);
+        if (ref) refs.add(ref);
+      }
+      for (const ref of routedCleabs) refs.add(ref);
+      snappedRefsRef.current.clear();
+      return refs.size > 0 ? [...refs].join(",") : null;
+    },
+    [],
+  );
+
+  // Deux points consécutifs aimantés sur la BD TOPO sont reliés en suivant le
+  // filaire plutôt qu'en ligne droite. Le premier point d'un segment qui
+  // prolonge la chaîne compte comme aimanté (extrémité d'un tracé existant).
+  const followBdTopo = useCallback(
+    (coords: Position[]): { coordinates: Position[]; cleabs: string[] } => {
+      const router = routerRef.current;
+      if (!router || coords.length < 2) {
+        return { coordinates: coords, cleabs: [] };
+      }
+      const isSnapped = (c: Position, i: number) =>
+        snappedRefsRef.current.has(`${c[0]},${c[1]}`) ||
+        (i === 0 && segmentsRef.current.length > 0);
+      const coordinates: Position[] = [coords[0]];
+      const cleabs = new Set<string>();
+      for (let i = 1; i < coords.length; i++) {
+        const from = coords[i - 1];
+        const to = coords[i];
+        const route =
+          isSnapped(from, i - 1) && isSnapped(to, i)
+            ? router.route(from, to)
+            : null;
+        if (route) {
+          coordinates.push(...roundCoordinates(route.coordinates.slice(1, -1)));
+          route.cleabs.forEach((c) => cleabs.add(c));
+        }
+        coordinates.push(to);
+      }
+      return { coordinates, cleabs: [...cleabs] };
+    },
+    [],
+  );
 
   // Met à jour l'état React (mode/message) sans toucher à terra-draw : utile
   // quand terra-draw a déjà changé de mode lui-même (ex. `instance.selectFeature`).
@@ -525,9 +563,11 @@ export function useLocalPathDrawer(
         }
       }
 
-      setPreviewCoordinates(coords.length >= 2 ? coords : null);
+      setPreviewCoordinates(
+        coords.length >= 2 ? followBdTopo(coords).coordinates : null,
+      );
     },
-    [showTemporaryError],
+    [showTemporaryError, followBdTopo],
   );
 
   const handleFinish = useCallback(
@@ -546,22 +586,35 @@ export function useLocalPathDrawer(
         return;
       }
 
+      const routed = followBdTopo(coords);
       const next = computeChainAfterAppend(
         segmentsRef.current,
         id,
-        coords,
-        takeSnappedRef(coords),
+        routed.coordinates,
+        takeSnappedRef(coords, routed.cleabs),
       );
       if (next) {
         segmentsRef.current = next;
         setSegments(next);
         setMapMessageRef.current(MSG_DRAW_CONTINUE);
+        // Après la mise à jour de `segmentsRef` : le `change` émis ne doit pas
+        // prendre ce segment pour un tracé en cours.
+        if (routed.coordinates.length !== coords.length) {
+          try {
+            draw.updateFeatureGeometry(id, {
+              type: "LineString",
+              coordinates: routed.coordinates,
+            });
+          } catch (err) {
+            console.error("Failed to apply BD TOPO route", err);
+          }
+        }
       } else {
         draw.removeFeatures([id]);
         showTemporaryError(MSG_INVALID_SEGMENT);
       }
     },
-    [showTemporaryError, takeSnappedRef],
+    [showTemporaryError, takeSnappedRef, followBdTopo],
   );
 
   // Termine immédiatement le segment en cours de tracé (sans attendre un
@@ -587,11 +640,12 @@ export function useLocalPathDrawer(
       draw.removeFeatures([wipId]);
       return false;
     }
+    const routed = followBdTopo(coords);
     const next = computeChainAfterAppend(
       segmentsRef.current,
       wipId,
-      coords,
-      takeSnappedRef(coords),
+      routed.coordinates,
+      takeSnappedRef(coords, routed.cleabs),
     );
     if (!next) {
       draw.removeFeatures([wipId]);
@@ -609,7 +663,7 @@ export function useLocalPathDrawer(
     setSegments(next);
     setMapMessageRef.current(MSG_DRAW_CONTINUE);
     return true;
-  }, [showTemporaryError, takeSnappedRef]);
+  }, [showTemporaryError, takeSnappedRef, followBdTopo]);
 
   // Cycle de vie Terra Draw.
   useEffect(() => {
@@ -633,6 +687,7 @@ export function useLocalPathDrawer(
       if (cancelled) return;
 
       const nativeMap = mapRef.getMap();
+      routerRef.current = createBdTopoRouter(nativeMap);
       // Ligne invisible : le tracé "réel" (halo blanc + couleur par
       // revêtement, y compris l'aperçu en cours de dessin) est entièrement
       // pris en charge par VoiesLocalesMap, sans risque de conflit d'ordre
@@ -894,7 +949,8 @@ export function useLocalPathDrawer(
         const prev = selectedIdRef.current;
         try {
           if (modeRef.current !== "select") instance.setMode("select");
-          if (prev != null && prev !== segmentId) instance.deselectFeature(prev);
+          if (prev != null && prev !== segmentId)
+            instance.deselectFeature(prev);
           instance.selectFeature(segmentId);
         } catch {
           // ignore
@@ -1017,6 +1073,8 @@ export function useLocalPathDrawer(
       removeContextMenuListener?.();
       removeMouseDownListener?.();
       endpointPress?.cancel();
+      routerRef.current?.dispose();
+      routerRef.current = null;
       drawRef.current = null;
       setIsReady(false);
       // React StrictMode invoque cet effet deux fois au montage (dev) : sans

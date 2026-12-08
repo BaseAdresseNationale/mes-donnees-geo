@@ -10,6 +10,7 @@ import {
 import { createBalClient } from "@/lib/api-bal/browser-client";
 import { useCommune } from "@/contexts/CommuneContext";
 import { publishBaseLocale } from "@/lib/api-bal/generated/sdk.gen";
+import { trackEvent } from "@/lib/analytics/matomo";
 
 // Message d'erreur renvoyé par mes-adresses-api (NestJS : string ou string[])
 function apiErrorMessage(error: unknown): string | null {
@@ -52,6 +53,12 @@ export function BalPublishButton({ balId }: { balId: string }) {
       return;
     }
 
+    // Publication de la BAL entière : pas de nombre de modifications
+    trackEvent({
+      category: "adresses",
+      action: "publication",
+      name: "BAL publiée",
+    });
     toast("Base Adresse Locale publiée.", VariantType.SUCCESS, {
       duration: 5000,
     });

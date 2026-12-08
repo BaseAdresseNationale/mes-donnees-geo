@@ -1,5 +1,6 @@
 import { gunzipSync } from "zlib";
 import type { Feature, FeatureCollection, Geometry, LineString } from "geojson";
+import { LocalPathClassement } from "@/generated/prisma/browser";
 
 interface ParcelleProperties {
   id: string;
@@ -34,16 +35,37 @@ export interface CadastralRuralPathProperties {
   numero: number | null;
   /** Partie nominale seule (ex. "de la Barosserie"), sans "Chemin rural n°X dit". */
   nom: string | null;
+  /**
+   * Libellé réduit à un seul mot ("Chemin" ou "rural") : certaines communes éclatent
+   * "Chemin rural" en plusieurs features. Sans nom ni numéro, ce n'est qu'un indice de
+   * localisation, à rapprocher des tronçons BD TOPO.
+   */
+  fragment?: boolean;
+}
+
+export interface CadastralLocalPathProperties extends CadastralRuralPathProperties {
+  classement: LocalPathClassement;
 }
 
 // "Chemin rural" est un statut juridique, pas un type de voie unique : on ne
-// retient que les libellés qui contiennent littéralement ces deux mots.
+// retient que les libellés qui contiennent littéralement ces deux mots (ou, seul,
+// l'un des deux : cf. `isRuralPathFragment`).
 const RURAL_PATH_LABEL_WORDS = ["chemin", "rural"];
+
+function isRuralPathFragment(parts: string[] | undefined): boolean {
+  const words = (parts ?? [])
+    .flatMap((part) => part.toLowerCase().split(/\s+/))
+    .filter(Boolean);
+  return words.length === 1 && RURAL_PATH_LABEL_WORDS.includes(words[0]);
+}
 
 function isRuralPathLabel(parts: string[] | undefined): boolean {
   if (!parts) return false;
   const lowerParts = parts.map((part) => part.toLowerCase());
-  return RURAL_PATH_LABEL_WORDS.every((word) => lowerParts.includes(word));
+  return (
+    RURAL_PATH_LABEL_WORDS.every((word) => lowerParts.includes(word)) ||
+    isRuralPathFragment(parts)
+  );
 }
 
 // Certaines communes fournissent le libellé à l'envers (ex. finit par "Chemin" au lieu
@@ -221,49 +243,58 @@ export class CadastreService {
     return JSON.parse(gunzipSync(buffer).toString("utf-8"));
   }
 
-  /** Habillage cadastral (zoncommuni) dont le libellé désigne un chemin rural. */
-  public static async findRuralPathToponymsForCommune(
+  /**
+   * Habillage cadastral (zoncommuni) dont le libellé désigne un chemin rural ou une voie
+   * communale, en un seul téléchargement.
+   */
+  public static async findLocalPathToponymsForCommune(
     codeCommune: string,
-  ): Promise<Feature<LineString, CadastralRuralPathProperties>[]> {
+  ): Promise<Feature<LineString, CadastralLocalPathProperties>[]> {
     const { features } = await this.fetchZonCommuni(codeCommune);
-    return features
-      .filter((feature) =>
-        isRuralPathLabel(feature.extraProperties?.labels?.parts),
-      )
-      .map((feature) => {
-        const parts = normalizePartsOrder(
-          feature.extraProperties!.labels!.parts!,
-        );
-        const { numero, nom } = parseRuralPathLabel(parts);
-        return {
-          type: "Feature",
-          id: feature.id,
-          properties: { libelle: parts.join(" "), numero, nom },
-          geometry: feature.geometry,
-        };
-      });
-  }
 
-  /** Habillage cadastral (zoncommuni) dont le libellé désigne une voie communale. */
-  public static async findVoieCommunaleToponymsForCommune(
-    codeCommune: string,
-  ): Promise<Feature<LineString, CadastralRuralPathProperties>[]> {
-    const { features } = await this.fetchZonCommuni(codeCommune);
-    return features
-      .filter((feature) =>
-        isVoieCommunaleLabel(feature.extraProperties?.labels?.parts),
-      )
-      .map((feature) => {
-        const parts = normalizeVoieCommunalePartsOrder(
-          feature.extraProperties!.labels!.parts!,
-        );
-        const { numero, nom } = parseVoieCommunaleLabel(parts);
-        return {
-          type: "Feature",
-          id: feature.id,
-          properties: { libelle: parts.join(" "), numero, nom },
-          geometry: feature.geometry,
-        };
-      });
+    const collect = (
+      classement: LocalPathClassement,
+      isMatch: (parts: string[] | undefined) => boolean,
+      normalizeParts: (parts: string[]) => string[],
+      parseLabel: (parts: string[]) => {
+        numero: number | null;
+        nom: string | null;
+      },
+      isFragment: (parts: string[]) => boolean = () => false,
+    ): Feature<LineString, CadastralLocalPathProperties>[] =>
+      features
+        .filter((feature) => isMatch(feature.extraProperties?.labels?.parts))
+        .map((feature) => {
+          const parts = normalizeParts(feature.extraProperties!.labels!.parts!);
+          const { numero, nom } = parseLabel(parts);
+          return {
+            type: "Feature",
+            id: feature.id,
+            properties: {
+              libelle: parts.join(" "),
+              numero,
+              nom,
+              classement,
+              fragment: isFragment(parts),
+            },
+            geometry: feature.geometry,
+          };
+        });
+
+    return [
+      ...collect(
+        LocalPathClassement.CHEMIN_RURAL,
+        isRuralPathLabel,
+        normalizePartsOrder,
+        parseRuralPathLabel,
+        isRuralPathFragment,
+      ),
+      ...collect(
+        LocalPathClassement.VOIE_COMMUNALE,
+        isVoieCommunaleLabel,
+        normalizeVoieCommunalePartsOrder,
+        parseVoieCommunaleLabel,
+      ),
+    ];
   }
 }

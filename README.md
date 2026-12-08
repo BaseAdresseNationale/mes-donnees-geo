@@ -143,11 +143,27 @@ La session (cookie HttpOnly, SameSite=Lax, signé, 8 h) contient les communes au
 
 Le serveur appelle mes-adresses-api avec un **JWT de délégation** Ed25519 valable 5 minutes et limité à une commune, signé par `MES_ADRESSES_DELEGATION_PRIVATE_KEY` (identifiant `MES_ADRESSES_DELEGATION_KEY_ID`). La clé publique est déclarée côté API dans `MES_DONNEES_GEO_PUBLIC_KEYS` sous le même identifiant. Le navigateur passe par le proxy `/api/communes/[code]/adresses/bal/[balId]/…` et ne voit jamais le jeton.
 
+### Mode support (super admin)
+
+Les agents dont l'email ProConnect figure dans `SUPER_ADMIN_EMAILS` (liste séparée par des virgules) ne passent pas par la résolution SIRET → commune : après connexion, ils arrivent sur `/admin` pour choisir une commune (`POST /auth/admin/commune`), qui est alors écrite dans la session. Toutes les routes restent scopées à `session.communeInsee`, sans autre modification.
+
+- Session limitée à 2 h ; retirer un email de la variable révoque immédiatement ses sessions.
+- Connexions et changements de commune sont journalisés (`[auth]` dans les logs) ; l'email réel de l'agent reste transmis à mes-adresses-api (`x-acting-user`).
+- Un bandeau « Mode support » est affiché dans l'en-tête ; la création de BAL est refusée (elle ajouterait l'agent comme administrateur de la BAL).
+
 ## Accessibilité (RGAA)
 
 - Base UI La Suite numérique : contrastes, focus, ARIA de base couverts.
 - **Carte** : navigation clavier complète (zoom, pan, sélection via `Tab`), **liste textuelle synchronisée** des entités affichées à côté de la carte, annonces `aria-live` pour les actions d'édition, labels explicites sur tous les outils de dessin.
 - Audit RGAA prévu dès la V1.
+
+## Mesure d'audience (Matomo)
+
+Activée seulement si `NEXT_PUBLIC_MATOMO_URL` et `NEXT_PUBLIC_MATOMO_SITE_ID` sont renseignés (vides en local). Intégration via `@socialgouv/matomo-next` :
+
+- **Pages vues** : [`MatomoAnalytics`](src/components/analytics/MatomoAnalytics.tsx), monté dans le layout racine, suit les navigations App Router.
+- **Événements métier** : `trackEvent({ category, action, name?, value? })` depuis [`src/lib/analytics/matomo.ts`](src/lib/analytics/matomo.ts). La catégorie est l'identifiant du plugin (`voies-locales`, `adresses`…) ou `carte` pour les contrôles communs.
+- **Conformité CNIL (exemption de consentement)** : pas de cookies, URLs sans query string, routes `/auth/*` exclues. Ne jamais envoyer de donnée personnelle (email, SIRET, nom) ni appeler `setUserId`. L'anonymisation de l'IP se configure côté instance Matomo.
 
 ## Démarrage rapide
 

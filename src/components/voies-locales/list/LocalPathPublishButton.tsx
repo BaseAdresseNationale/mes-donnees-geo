@@ -15,6 +15,7 @@ import type {
 import { CLASSEMENT_LABELS } from "@/components/voies-locales/types";
 import { communeApiUrl } from "@/lib/http/commune-api";
 import { useCommune } from "@/contexts/CommuneContext";
+import { trackEvent } from "@/lib/analytics/matomo";
 import styles from "./LocalPathPublishButton.module.css";
 
 export interface PublishHighlightRequest {
@@ -103,6 +104,12 @@ export function LocalPathPublishButton({
       const { publishedCount } = (await response.json()) as {
         publishedCount: number;
       };
+      trackEvent({
+        category: "voies-locales",
+        action: "publication",
+        name: "voies publiées",
+        value: publishedCount,
+      });
       toast(
         `${publishedCount} voie${publishedCount > 1 ? "s" : ""} publiée${publishedCount > 1 ? "s" : ""} sur data.gouv.fr.`,
         VariantType.SUCCESS,
