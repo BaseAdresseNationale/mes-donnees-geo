@@ -1,0 +1,220 @@
+import { describe, expect, it } from "@jest/globals";
+import type { Position } from "geojson";
+import {
+  LocalPathClassement,
+  LocalPathRevetement,
+  LocalPathType,
+} from "@/generated/prisma/browser";
+import type { BdTopoTronconCandidate } from "./bd-topo";
+import type { CadastralRuralPathGeometry } from "./local-path-cadastre-matching";
+import {
+  assembleLocalPathsBySemantic,
+  buildCadastralEntries,
+  matchEntriesToTroncons,
+} from "./local-path-semantic-matching";
+
+const { CHEMIN_RURAL, VOIE_COMMUNALE } = LocalPathClassement;
+
+const cadastral = (
+  classement: LocalPathClassement,
+  numero: number | null,
+  nom: string | null,
+  coordinates: Position[] = [],
+): CadastralRuralPathGeometry => ({
+  path: { type: "LineString", coordinates },
+  classement,
+  numero,
+  nom,
+  libelle: nom ?? "",
+});
+
+let counter = 0;
+// Tronçons d'1 degré de longitude de côté : seule la chaîne de noms nous intéresse.
+const troncon = (
+  names: string[],
+  from: Position = [5.6, 45.46],
+  to: Position = [5.601, 45.46],
+): BdTopoTronconCandidate => ({
+  cleabs: `T${++counter}`,
+  nature: "Chemin",
+  nomVoie: names[0] ?? null,
+  names,
+  longueur: 80,
+  path: { type: "LineString", coordinates: [from, to] },
+  suggestedType: LocalPathType.CHEMIN,
+  suggestedRevetement: LocalPathRevetement.NON_REVETU,
+  suggestedLargeurMoyenne: null,
+});
+
+// Tronçons attribués à chaque voie, indexés par son premier nom.
+const matchedNames = (
+  entries: CadastralRuralPathGeometry[],
+  troncons: BdTopoTronconCandidate[],
+) =>
+  Object.fromEntries(
+    matchEntriesToTroncons(
+      buildCadastralEntries(entries),
+      troncons,
+    ).matches.map((match) => [
+      match.entry.noms[0],
+      match.troncons.map((t) => t.cleabs),
+    ]),
+  );
+
+describe("buildCadastralEntries", () => {
+  it("fusionne les libellés d'un même numéro et rattache les noms connus", () => {
+    const entries = buildCadastralEntries([
+      cadastral(VOIE_COMMUNALE, 217, null),
+      cadastral(VOIE_COMMUNALE, 217, "Voie de Guillard"),
+      cadastral(VOIE_COMMUNALE, null, "Chemin de Guillard"),
+      cadastral(CHEMIN_RURAL, null, "Chemin de Cordon"),
+      cadastral(CHEMIN_RURAL, null, null),
+    ]);
+
+    expect(entries.map((e) => [e.key, e.numero, e.occurrences])).toEqual([
+      ["VOIE_COMMUNALE|217", 217, 3],
+      ["CHEMIN_RURAL||cordon", null, 1],
+    ]);
+  });
+});
+
+describe("matchEntriesToTroncons", () => {
+  it("rapproche les noms abrégés de la BD TOPO, sans accents ni mots de liaison", () => {
+    const a = troncon(["CHE RURAL DIT DU CHABLE"]);
+    const b = troncon(["CHE RURAL DE ROCHE-PALUD A LAMOUILLE"]);
+    const c = troncon(["RTE DE MAILLET"]);
+
+    expect(
+      matchedNames(
+        [
+          cadastral(CHEMIN_RURAL, null, "Chemin du Châble"),
+          cadastral(CHEMIN_RURAL, null, "Chemin de Lamouille à Roche-Palud"),
+          cadastral(VOIE_COMMUNALE, 205, "Route de Maillet"),
+        ],
+        [a, b, c],
+      ),
+    ).toEqual({
+      "Chemin du Châble": [a.cleabs],
+      "Chemin de Lamouille à Roche-Palud": [b.cleabs],
+      "Route de Maillet": [c.cleabs],
+    });
+  });
+
+  it("apparie une VC par son numéro, même sous un autre nom", () => {
+    const vc = troncon(["VC 12"]);
+    const autre = troncon(["VC 13"]);
+
+    expect(
+      matchedNames(
+        [cadastral(VOIE_COMMUNALE, 12, "Voie de Viviers")],
+        [vc, autre],
+      ),
+    ).toEqual({ "Voie de Viviers": [vc.cleabs] });
+  });
+
+  it("n'attribue pas un tronçon d'une autre VC ni d'un autre type de voie", () => {
+    const autreVc = troncon(["RTE D'ANGLAY", "VC 25"]);
+    const impasse = troncon(["IMP DE L'ARLY"]);
+    const route = troncon(["RTE DE LA COMBE"]);
+
+    expect(
+      matchedNames(
+        [
+          cadastral(VOIE_COMMUNALE, 11, "Route d'Anglay"),
+          cadastral(CHEMIN_RURAL, null, "Chemin de l'Arly"),
+          cadastral(CHEMIN_RURAL, null, "Chemin de la Combe"),
+        ],
+        [autreVc, impasse, route],
+      ),
+    ).toEqual({});
+  });
+
+  it("donne le tronçon à la voie qui lui ressemble le plus (rural contre VC)", () => {
+    const rural = troncon(["CHE RURAL DIT DE LA COMBE"]);
+    const route = troncon(["RTE DE LA COMBE"]);
+
+    const matches = matchedNames(
+      [
+        cadastral(CHEMIN_RURAL, null, "Chemin de la Combe"),
+        cadastral(VOIE_COMMUNALE, 3, "Route de la Combe"),
+      ],
+      [rural, route],
+    );
+
+    expect(matches).toEqual({
+      "Chemin de la Combe": [rural.cleabs],
+      "Route de la Combe": [route.cleabs],
+    });
+  });
+
+  it("tolère une faute de frappe et l'ordre inversé des mots", () => {
+    const t = troncon(["CHE RURAL DE SOUX SAIX A QUINCY"]);
+
+    expect(
+      matchedNames(
+        [cadastral(CHEMIN_RURAL, null, "Chemin de Quincy à Sous-Saix")],
+        [t],
+      ),
+    ).toEqual({ "Chemin de Quincy à Sous-Saix": [t.cleabs] });
+  });
+});
+
+describe("assembleLocalPathsBySemantic", () => {
+  it("enchaîne les tronçons de même nom en une voie, sans géométrie cadastrale", async () => {
+    const first = troncon(
+      ["CHE RURAL DIT DES CLOS"],
+      [5.6, 45.46],
+      [5.601, 45.46],
+    );
+    const second = troncon(
+      ["CHE RURAL DIT DES CLOS"],
+      [5.601, 45.46],
+      [5.602, 45.46],
+    );
+    const other = troncon(
+      ["CHE RURAL DIT DU CRUZ"],
+      [5.7, 45.46],
+      [5.701, 45.46],
+    );
+
+    const { paths } = await assembleLocalPathsBySemantic(
+      [first, second, other],
+      [
+        cadastral(CHEMIN_RURAL, 3, "Chemin des Clos", [
+          [5.6, 45.46],
+          [5.602, 45.46],
+        ]),
+      ],
+    );
+
+    expect(paths).toHaveLength(1);
+    expect(paths[0]).toMatchObject({ numero: 3, nom: "Chemin des Clos" });
+    expect(paths[0].segments.map((s) => s.sourceRef).sort()).toEqual(
+      [first.cleabs, second.cleabs].sort(),
+    );
+  });
+
+  it("écarte l'homonyme d'un autre hameau, loin des libellés de la voie", async () => {
+    const near = troncon(
+      ["CHE RURAL DIT DES CLOS"],
+      [5.6, 45.46],
+      [5.601, 45.46],
+    );
+    const far = troncon(["CHE RURAL DIT DES CLOS"], [5.6, 45.5], [5.601, 45.5]);
+
+    const { paths, matchedIndexes } = await assembleLocalPathsBySemantic(
+      [near, far],
+      [
+        cadastral(CHEMIN_RURAL, null, "Chemin des Clos", [
+          [5.6, 45.46],
+          [5.601, 45.46],
+        ]),
+      ],
+    );
+
+    expect(paths.flatMap((p) => p.segments.map((s) => s.sourceRef))).toEqual([
+      near.cleabs,
+    ]);
+    expect([...matchedIndexes]).toEqual([0]);
+  });
+});

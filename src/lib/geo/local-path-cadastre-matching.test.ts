@@ -51,7 +51,7 @@ describe("assembleLocalPaths (commune 30228)", () => {
   });
 
   it("reconstitue les voies de la commune", () => {
-    expect(paths).toHaveLength(32);
+    expect(paths).toHaveLength(33);
   });
 
   it("donne une clé unique à chaque voie", () => {
@@ -219,5 +219,70 @@ describe("assembleLocalPaths (fragments de libellé)", () => {
     );
 
     expect(paths).toEqual([]);
+  });
+});
+
+describe("assembleLocalPaths (libellé partiel et réseau ramifié)", () => {
+  const troncon = (
+    cleabs: string,
+    coordinates: Position[],
+  ): BdTopoTronconCandidate => ({
+    cleabs,
+    nature: "Chemin",
+    nomVoie: null,
+    longueur: segmentLength(coordinates),
+    path: { type: "LineString", coordinates },
+    suggestedType: LocalPathType.CHEMIN,
+    suggestedRevetement: LocalPathRevetement.NON_REVETU,
+    suggestedLargeurMoyenne: null,
+  });
+  const label = (coordinates: Position[]): CadastralRuralPathGeometry => ({
+    path: { type: "LineString", coordinates },
+    numero: 1,
+    nom: "Chemin de l'Étoile",
+    libelle: "Chemin rural n°1 dit de l'Étoile",
+    classement: LocalPathClassement.CHEMIN_RURAL,
+  });
+
+  it("retient un tronçon dont le libellé ne couvre qu'une partie", async () => {
+    const paths = await assembleLocalPaths(
+      [
+        troncon("LONG", [
+          [5.6, 45.46],
+          [5.6013, 45.46],
+        ]),
+      ],
+      [
+        label([
+          [5.6, 45.46],
+          [5.6008, 45.46],
+        ]),
+      ],
+    );
+
+    expect(paths).toHaveLength(1);
+    expect(paths[0].segments.map((segment) => segment.sourceRef)).toEqual([
+      "LONG",
+    ]);
+  });
+
+  it("extrait les branches d'une étoile, pas seulement le meilleur chemin", async () => {
+    const centre: Position = [5.601, 45.46];
+    const branches = {
+      EST: [centre, [5.602, 45.46]],
+      OUEST: [centre, [5.6, 45.46]],
+      NORD: [centre, [5.601, 45.4607]],
+    };
+    const paths = await assembleLocalPaths(
+      Object.entries(branches).map(([cleabs, coordinates]) =>
+        troncon(cleabs, coordinates),
+      ),
+      Object.values(branches).map(label),
+    );
+
+    const refs = paths
+      .flatMap((path) => path.segments.map((segment) => segment.sourceRef))
+      .filter(Boolean);
+    expect(refs.sort()).toEqual(["EST", "NORD", "OUEST"]);
   });
 });
