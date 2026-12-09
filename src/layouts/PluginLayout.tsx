@@ -5,6 +5,10 @@ import { PluginSelectionDropDown } from "@/components/plugin-workspace/PluginSel
 import MapContext from "@/contexts/MapContext";
 import { CommuneSettings } from "@/components/plugin-workspace/CommuneSettings";
 
+// Menu visible par défaut ; mettre la variable à "true" pour le masquer.
+const DISABLE_PLUGIN_MENU =
+  process.env.NEXT_PUBLIC_DISABLE_PLUGIN_MENU === "true";
+
 interface PluginLayoutProps {
   pluginId: string;
   pluginLabel: string;
@@ -33,18 +37,20 @@ export function PluginLayout({
       role="tabpanel"
       aria-labelledby={`plugin-tab-${pluginId}`}
     >
-      <div className={styles.sidebarHeader}>
-        <div className={styles.communeSettingsWrapper}>
-          <CommuneSettings
-            currentPluginId={pluginId}
-            communeFlagUrl={communeFlagUrl}
+      {!DISABLE_PLUGIN_MENU && (
+        <div className={styles.sidebarHeader}>
+          <div className={styles.communeSettingsWrapper}>
+            <CommuneSettings
+              currentPluginId={pluginId}
+              communeFlagUrl={communeFlagUrl}
+            />
+          </div>
+          <PluginSelectionDropDown
+            pluginId={pluginId}
+            pluginLabel={pluginLabel}
           />
         </div>
-        <PluginSelectionDropDown
-          pluginId={pluginId}
-          pluginLabel={pluginLabel}
-        />
-      </div>
+      )}
       {children}
     </div>
   );
