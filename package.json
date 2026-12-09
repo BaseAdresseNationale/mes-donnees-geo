@@ -22,7 +22,8 @@
     "db:migrate:status": "prisma migrate status",
     "db:migrate:resolve": "prisma migrate resolve",
     "db:studio": "prisma studio",
-    "postinstall": "npm run prisma:generate-client"
+    "postinstall": "npm run prisma:generate-client",
+    "push-staging": "./scripts/push-staging.sh"
   },
   "dependencies": {
     "@gouvfr-lasuite/ui-components": "^0.29.0",
