@@ -10,7 +10,8 @@ export type TrackingCategory =
   | "voies-locales"
   | "adresses"
   | "limites-administratives"
-  | "carte";
+  | "carte"
+  | "bal-widget";
 
 type TrackEventParams = {
   category: TrackingCategory;
