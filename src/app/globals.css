@@ -2,12 +2,34 @@
   --color-bg: #f9f9f9;
   --color-fg: #161616;
   --color-muted: #666666;
-  --color-primary: #5e5cc9;
-  --color-primary-hover: #4844a7;
+  --color-primary: #3850e0;
+  --color-primary-hover: #2d40b3;
   --color-border: #dddddd;
-  --color-focus: #4844a7;
+  --color-focus: #2d40b3;
   --spacing-unit: 0.5rem;
   --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, Oxygen, sans-serif;
+
+  /* Échelle « brand » de La Suite UI (boutons, ProConnect, badges…) calée sur
+     --color-primary : 550 = couleur primaire, 650 = survol. */
+  --c--globals--colors--brand-050: #e6e9fb;
+  --c--globals--colors--brand-100: #d1d7f8;
+  --c--globals--colors--brand-150: #c0c7f5;
+  --c--globals--colors--brand-200: #acb6f7;
+  --c--globals--colors--brand-250: #99a7fb;
+  --c--globals--colors--brand-300: #8a9bff;
+  --c--globals--colors--brand-350: #7f92ff;
+  --c--globals--colors--brand-400: #6f84ff;
+  --c--globals--colors--brand-450: #546cff;
+  --c--globals--colors--brand-500: #455ef1;
+  --c--globals--colors--brand-550: #3850e0;
+  --c--globals--colors--brand-600: #2e45d1;
+  --c--globals--colors--brand-650: #3042b1;
+  --c--globals--colors--brand-700: #29399c;
+  --c--globals--colors--brand-750: #263280;
+  --c--globals--colors--brand-800: #222b60;
+  --c--globals--colors--brand-850: #1e2448;
+  --c--globals--colors--brand-900: #171b32;
+  --c--globals--colors--brand-950: #0e101f;
 }
 
 * {
