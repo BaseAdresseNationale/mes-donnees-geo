@@ -1,10 +1,8 @@
 import "server-only";
 import { BdTopoService } from "./bd-topo";
 import { CadastreService } from "./cadastre";
-import {
-  assembleLocalPaths,
-  type AssembledLocalPath,
-} from "./local-path-cadastre-matching";
+import { assembleLocalPathsCombined } from "./local-path-assembly";
+import type { AssembledLocalPath } from "./local-path-cadastre-matching";
 
 export async function assembleForCommune(
   codeInsee: string,
@@ -17,5 +15,5 @@ export async function assembleForCommune(
     path: feature.geometry,
     ...feature.properties,
   }));
-  return assembleLocalPaths(candidates, cadastralPaths);
+  return assembleLocalPathsCombined(candidates, cadastralPaths);
 }
