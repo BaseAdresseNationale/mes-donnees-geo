@@ -2,7 +2,7 @@
 
 import { type Client, type ClientMeta, formDataBodySerializer, type Options as Options2, type RequestResult, type TDataShape } from './client';
 import { client } from './client.gen';
-import type { CertifyVoieNumerosData, CertifyVoieNumerosResponses, ConvertToToponymeData, ConvertToToponymeResponses, CreateBaseLocaleData, CreateBaseLocaleResponses, CreateHabilitationData, CreateHabilitationResponses, CreateNumeroData, CreateNumeroResponses, CreateToponymeData, CreateToponymeResponses, CreateVoieData, CreateVoieResponses, DeleteBaseLocaleData, DeleteBaseLocaleResponses, DeleteNumeroData, DeleteNumeroResponses, DeleteNumerosData, DeleteNumerosResponses, DeleteToponymeData, DeleteToponymeResponses, DeleteVoieData, DeleteVoieResponses, FindBalsCreationStatsData, FindBalsCreationStatsResponses, FindBalsStatsData, FindBalsStatsResponses, FindBalsStatusStatsData, FindBalsStatusStatsResponses, FindBaseLocaleData, FindBaseLocaleParcellesData, FindBaseLocaleParcellesResponses, FindBaseLocaleResponses, FindBaseLocaleToponymesData, FindBaseLocaleToponymesResponses, FindBaseLocaleVoiesData, FindBaseLocaleVoiesResponses, FindCommuneData, FindCommuneResponses, FindFilairesVoiesGeoJsonData, FindFilairesVoiesGeoJsonResponses, FindHabilitationData, FindHabilitationResponses, FindIsValidData, FindIsValidResponses, FindManyBaseLocalesData, FindManyBaseLocalesResponses, FindNumeroData, FindNumeroResponses, FindNumerosData, FindNumerosResponses, FindToponymeData, FindToponymeNumerosData, FindToponymeNumerosResponses, FindToponymeResponses, FindVoieData, FindVoieMetasByBalData, FindVoieMetasByBalResponses, FindVoieMetasData, FindVoieMetasResponses, FindVoieNumerosData, FindVoieNumerosResponses, FindVoieResponses, FusionCommunesData, FusionCommunesResponses, FusionVoiesData, FusionVoiesResponses, GenerateArreteDeNumerotation2Data, GenerateArreteDeNumerotation2Responses, GenerateArreteDeNumerotationData, GenerateArreteDeNumerotationResponses, GenerateCertificatData, GenerateCertificatResponses, GetBaseLocaleTileData, GetBaseLocaleTileResponses, GetCsvBalData, GetCsvBalResponses, GetCsvVoiesData, GetCsvVoiesResponses, GetReportData, GetReportResponses, GetRepublishCommunesReportData, GetRepublishCommunesReportResponses, IsPopulatingBaseLocaleData, IsPopulatingBaseLocaleResponses, PauseBaseLocaleData, PauseBaseLocaleResponses, PopulateBaseLocaleData, PopulateBaseLocaleResponses, PublishBaseLocaleData, PublishBaseLocaleResponses, RepublishCommunesData, RepublishCommunesResponses, ResumeBaseLocaleData, ResumeBaseLocaleResponses, SearchBaseLocaleData, SearchBaseLocaleResponses, SearchNumerosInPolygonData, SearchNumerosInPolygonResponses, SendPinCodeHabilitationData, SendPinCodeHabilitationResponses, SyncIdsBanPublishData, SyncIdsBanPublishResponses, UpdateBaseLocaleData, UpdateBaseLocaleResponses, UpdateNumeroData, UpdateNumeroResponses, UpdateNumerosData, UpdateNumerosResponses, UpdateReportData, UpdateReportResponses, UpdateReportsData, UpdateReportsResponses, UpdateToponymeData, UpdateToponymeResponses, UpdateVoieData, UpdateVoieResponses, UploadCsvBalFileData, UploadCsvBalFileResponses, ValidePinCodeHabilitationData, ValidePinCodeHabilitationResponses } from './types.gen';
+import type { CertifyVoieNumerosData, CertifyVoieNumerosResponses, ConvertToToponymeData, ConvertToToponymeResponses, CreateBaseLocaleData, CreateBaseLocaleDemoData, CreateBaseLocaleDemoResponses, CreateBaseLocaleResponses, CreateHabilitationData, CreateHabilitationResponses, CreateNumeroData, CreateNumeroResponses, CreateToponymeData, CreateToponymeResponses, CreateVoieData, CreateVoieResponses, DeleteBaseLocaleData, DeleteBaseLocaleResponses, DeleteNumeroData, DeleteNumeroResponses, DeleteNumerosData, DeleteNumerosResponses, DeleteToponymeData, DeleteToponymeResponses, DeleteVoieData, DeleteVoieResponses, FindAllDeletedData, FindAllDeletedResponses, FindBalsCreationStatsData, FindBalsCreationStatsResponses, FindBalsStatsData, FindBalsStatsResponses, FindBalsStatusStatsData, FindBalsStatusStatsResponses, FindBaseLocaleData, FindBaseLocaleParcellesData, FindBaseLocaleParcellesResponses, FindBaseLocaleResponses, FindBaseLocaleToponymesData, FindBaseLocaleToponymesResponses, FindBaseLocaleVoiesData, FindBaseLocaleVoiesResponses, FindCommuneData, FindCommuneResponses, FindFilairesVoiesGeoJsonData, FindFilairesVoiesGeoJsonResponses, FindHabilitationData, FindHabilitationResponses, FindIsValidData, FindIsValidResponses, FindManyBaseLocalesData, FindManyBaseLocalesResponses, FindNumeroData, FindNumeroResponses, FindNumerosData, FindNumerosResponses, FindToponymeData, FindToponymeNumerosData, FindToponymeNumerosResponses, FindToponymeResponses, FindVoieData, FindVoieMetasByBalData, FindVoieMetasByBalResponses, FindVoieMetasData, FindVoieMetasResponses, FindVoieNumerosData, FindVoieNumerosResponses, FindVoieResponses, FusionCommunesData, FusionCommunesResponses, FusionVoiesData, FusionVoiesResponses, GenerateArreteDeNumerotation2Data, GenerateArreteDeNumerotation2Responses, GenerateArreteDeNumerotationData, GenerateArreteDeNumerotationResponses, GenerateCertificatData, GenerateCertificatResponses, GetBaseLocaleTileData, GetBaseLocaleTileResponses, GetCsvBalData, GetCsvBalResponses, GetCsvVoiesData, GetCsvVoiesResponses, GetReportData, GetReportResponses, GetRepublishCommunesReportData, GetRepublishCommunesReportResponses, IsPopulatingBaseLocaleData, IsPopulatingBaseLocaleResponses, PauseBaseLocaleData, PauseBaseLocaleResponses, PopulateBaseLocaleData, PopulateBaseLocaleResponses, PublishBaseLocaleData, PublishBaseLocaleResponses, RecoveryBaseLocaleData, RecoveryBasesLocalesByCommuneData, RecoveryBasesLocalesByCommuneResponses, RecoveryBasesLocalesData, RecoveryBasesLocalesResponses, RenewTokenBaseLocaleData, RenewTokenBaseLocaleResponses, RepublishCommunesData, RepublishCommunesResponses, RestoreToponymeData, RestoreToponymeResponses, RestoreVoieData, RestoreVoieResponses, ResumeBaseLocaleData, ResumeBaseLocaleResponses, SearchBaseLocaleData, SearchBaseLocaleResponses, SearchNumerosInPolygonData, SearchNumerosInPolygonResponses, SendPinCodeHabilitationData, SendPinCodeHabilitationResponses, SoftDeleteNumeroData, SoftDeleteNumeroResponses, SoftDeleteNumerosData, SoftDeleteNumerosResponses, SoftDeleteToponymeData, SoftDeleteToponymeResponses, SoftDeleteVoieData, SoftDeleteVoieResponses, SyncIdsBanPublishData, SyncIdsBanPublishResponses, UpdateBaseLocaleData, UpdateBaseLocaleDemoToDraftData, UpdateBaseLocaleDemoToDraftResponses, UpdateBaseLocaleResponses, UpdateNumeroData, UpdateNumeroResponses, UpdateNumerosData, UpdateNumerosResponses, UpdateReportData, UpdateReportResponses, UpdateReportsData, UpdateReportsResponses, UpdateToponymeData, UpdateToponymeResponses, UpdateVoieData, UpdateVoieResponses, UploadCsvBalFileData, UploadCsvBalFileResponses, ValidePinCodeHabilitationData, ValidePinCodeHabilitationResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -77,6 +77,15 @@ export const generateArreteDeNumerotation = <ThrowOnError extends boolean = fals
 });
 
 /**
+ * Soft delete the numero by id
+ */
+export const softDeleteNumero = <ThrowOnError extends boolean = false>(options: Options<SoftDeleteNumeroData, ThrowOnError>): RequestResult<SoftDeleteNumeroResponses, unknown, ThrowOnError> => (options.client ?? client).put<SoftDeleteNumeroResponses, unknown, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v2/numeros/{numeroId}/soft-delete',
+    ...options
+});
+
+/**
  * Delete Voie by id
  */
 export const deleteVoie = <ThrowOnError extends boolean = false>(options: Options<DeleteVoieData, ThrowOnError>): RequestResult<DeleteVoieResponses, unknown, ThrowOnError> => (options.client ?? client).delete<DeleteVoieResponses, unknown, ThrowOnError>({
@@ -114,6 +123,28 @@ export const findVoieMetas = <ThrowOnError extends boolean = false>(options: Opt
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/v2/voies/{voieId}/metas',
     ...options
+});
+
+/**
+ * Soft delete Voie by id
+ */
+export const softDeleteVoie = <ThrowOnError extends boolean = false>(options: Options<SoftDeleteVoieData, ThrowOnError>): RequestResult<SoftDeleteVoieResponses, unknown, ThrowOnError> => (options.client ?? client).put<SoftDeleteVoieResponses, unknown, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v2/voies/{voieId}/soft-delete',
+    ...options
+});
+
+/**
+ * Restore Voie by id
+ */
+export const restoreVoie = <ThrowOnError extends boolean = false>(options: Options<RestoreVoieData, ThrowOnError>): RequestResult<RestoreVoieResponses, unknown, ThrowOnError> => (options.client ?? client).put<RestoreVoieResponses, unknown, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v2/voies/{voieId}/restore',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
 });
 
 /**
@@ -215,6 +246,24 @@ export const updateToponyme = <ThrowOnError extends boolean = false>(options: Op
 });
 
 /**
+ * Soft delete Tpponyme by id
+ */
+export const softDeleteToponyme = <ThrowOnError extends boolean = false>(options: Options<SoftDeleteToponymeData, ThrowOnError>): RequestResult<SoftDeleteToponymeResponses, unknown, ThrowOnError> => (options.client ?? client).put<SoftDeleteToponymeResponses, unknown, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v2/toponymes/{toponymeId}/soft-delete',
+    ...options
+});
+
+/**
+ * Restore Toponyme by id
+ */
+export const restoreToponyme = <ThrowOnError extends boolean = false>(options: Options<RestoreToponymeData, ThrowOnError>): RequestResult<RestoreToponymeResponses, unknown, ThrowOnError> => (options.client ?? client).put<RestoreToponymeResponses, unknown, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v2/toponymes/{toponymeId}/restore',
+    ...options
+});
+
+/**
  * Find all numeros which belong to the toponyme
  */
 export const findToponymeNumeros = <ThrowOnError extends boolean = false>(options: Options<FindToponymeNumerosData, ThrowOnError>): RequestResult<FindToponymeNumerosResponses, unknown, ThrowOnError> => (options.client ?? client).get<FindToponymeNumerosResponses, unknown, ThrowOnError>({
@@ -227,8 +276,19 @@ export const findToponymeNumeros = <ThrowOnError extends boolean = false>(option
  * Create a base locale
  */
 export const createBaseLocale = <ThrowOnError extends boolean = false>(options: Options<CreateBaseLocaleData, ThrowOnError>): RequestResult<CreateBaseLocaleResponses, unknown, ThrowOnError> => (options.client ?? client).post<CreateBaseLocaleResponses, unknown, ThrowOnError>({
-    security: [{ scheme: 'bearer', type: 'http' }],
     url: '/v2/bases-locales',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Create a base locale
+ */
+export const createBaseLocaleDemo = <ThrowOnError extends boolean = false>(options: Options<CreateBaseLocaleDemoData, ThrowOnError>): RequestResult<CreateBaseLocaleDemoResponses, unknown, ThrowOnError> => (options.client ?? client).post<CreateBaseLocaleDemoResponses, unknown, ThrowOnError>({
+    url: '/v2/bases-locales/create-demo',
     ...options,
     headers: {
         'Content-Type': 'application/json',
@@ -239,7 +299,11 @@ export const createBaseLocale = <ThrowOnError extends boolean = false>(options: 
 /**
  * Search BAL by filters
  */
-export const searchBaseLocale = <ThrowOnError extends boolean = false>(options?: Options<SearchBaseLocaleData, ThrowOnError>): RequestResult<SearchBaseLocaleResponses, unknown, ThrowOnError> => (options?.client ?? client).get<SearchBaseLocaleResponses, unknown, ThrowOnError>({ url: '/v2/bases-locales/search', ...options });
+export const searchBaseLocale = <ThrowOnError extends boolean = false>(options?: Options<SearchBaseLocaleData, ThrowOnError>): RequestResult<SearchBaseLocaleResponses, unknown, ThrowOnError> => (options?.client ?? client).get<SearchBaseLocaleResponses, unknown, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v2/bases-locales/search',
+    ...options
+});
 
 /**
  * Find Many Bases Locales
@@ -285,6 +349,19 @@ export const updateBaseLocale = <ThrowOnError extends boolean = false>(options: 
 });
 
 /**
+ * Update one base locale status to draft
+ */
+export const updateBaseLocaleDemoToDraft = <ThrowOnError extends boolean = false>(options: Options<UpdateBaseLocaleDemoToDraftData, ThrowOnError>): RequestResult<UpdateBaseLocaleDemoToDraftResponses, unknown, ThrowOnError> => (options.client ?? client).put<UpdateBaseLocaleDemoToDraftResponses, unknown, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v2/bases-locales/{baseLocaleId}/transform-to-draft',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
  * Upload a CSV BAL file
  */
 export const uploadCsvBalFile = <ThrowOnError extends boolean = false>(options: Options<UploadCsvBalFileData, ThrowOnError>): RequestResult<UploadCsvBalFileResponses, unknown, ThrowOnError> => (options.client ?? client).post<UploadCsvBalFileResponses, unknown, ThrowOnError>({
@@ -297,6 +374,35 @@ export const uploadCsvBalFile = <ThrowOnError extends boolean = false>(options: 
         ...options.headers
     }
 });
+
+/**
+ * Recover BAL access
+ */
+export const recoveryBasesLocales = <ThrowOnError extends boolean = false>(options: Options<RecoveryBasesLocalesData, ThrowOnError>): RequestResult<RecoveryBasesLocalesResponses, unknown, ThrowOnError> => (options.client ?? client).post<RecoveryBasesLocalesResponses, unknown, ThrowOnError>({
+    url: '/v2/bases-locales/recovery',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Recover BAL access by commune
+ */
+export const recoveryBasesLocalesByCommune = <ThrowOnError extends boolean = false>(options: Options<RecoveryBasesLocalesByCommuneData, ThrowOnError>): RequestResult<RecoveryBasesLocalesByCommuneResponses, unknown, ThrowOnError> => (options.client ?? client).post<RecoveryBasesLocalesByCommuneResponses, unknown, ThrowOnError>({
+    url: '/v2/bases-locales/recovery/commune',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Restore deleted BAL
+ */
+export const recoveryBaseLocale = <ThrowOnError extends boolean = false>(options: Options<RecoveryBaseLocaleData, ThrowOnError>): RequestResult<unknown, unknown, ThrowOnError> => (options.client ?? client).get<unknown, unknown, ThrowOnError>({ url: '/v2/bases-locales/{baseLocaleId}/{token}/recovery', ...options });
 
 /**
  * Populate Base Locale
@@ -313,6 +419,15 @@ export const populateBaseLocale = <ThrowOnError extends boolean = false>(options
 export const isPopulatingBaseLocale = <ThrowOnError extends boolean = false>(options: Options<IsPopulatingBaseLocaleData, ThrowOnError>): RequestResult<IsPopulatingBaseLocaleResponses, unknown, ThrowOnError> => (options.client ?? client).post<IsPopulatingBaseLocaleResponses, unknown, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/v2/bases-locales/{baseLocaleId}/is_populating',
+    ...options
+});
+
+/**
+ * Renew Base Locale token
+ */
+export const renewTokenBaseLocale = <ThrowOnError extends boolean = false>(options: Options<RenewTokenBaseLocaleData, ThrowOnError>): RequestResult<RenewTokenBaseLocaleResponses, unknown, ThrowOnError> => (options.client ?? client).post<RenewTokenBaseLocaleResponses, unknown, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v2/bases-locales/{baseLocaleId}/token/renew',
     ...options
 });
 
@@ -345,6 +460,15 @@ export const pauseBaseLocale = <ThrowOnError extends boolean = false>(options: O
 export const resumeBaseLocale = <ThrowOnError extends boolean = false>(options: Options<ResumeBaseLocaleData, ThrowOnError>): RequestResult<ResumeBaseLocaleResponses, unknown, ThrowOnError> => (options.client ?? client).post<ResumeBaseLocaleResponses, unknown, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/v2/bases-locales/{baseLocaleId}/sync/resume',
+    ...options
+});
+
+/**
+ * Find all model deleted in Bal
+ */
+export const findAllDeleted = <ThrowOnError extends boolean = false>(options: Options<FindAllDeletedData, ThrowOnError>): RequestResult<FindAllDeletedResponses, unknown, ThrowOnError> => (options.client ?? client).get<FindAllDeletedResponses, unknown, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v2/bases-locales/{baseLocaleId}/all/deleted',
     ...options
 });
 
@@ -385,6 +509,19 @@ export const deleteNumeros = <ThrowOnError extends boolean = false>(options: Opt
 export const updateNumeros = <ThrowOnError extends boolean = false>(options: Options<UpdateNumerosData, ThrowOnError>): RequestResult<UpdateNumerosResponses, unknown, ThrowOnError> => (options.client ?? client).put<UpdateNumerosResponses, unknown, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/v2/bases-locales/{baseLocaleId}/numeros/batch',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Multi soft delete numeros
+ */
+export const softDeleteNumeros = <ThrowOnError extends boolean = false>(options: Options<SoftDeleteNumerosData, ThrowOnError>): RequestResult<SoftDeleteNumerosResponses, unknown, ThrowOnError> => (options.client ?? client).put<SoftDeleteNumerosResponses, unknown, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v2/bases-locales/{baseLocaleId}/numeros/batch/soft-delete',
     ...options,
     headers: {
         'Content-Type': 'application/json',

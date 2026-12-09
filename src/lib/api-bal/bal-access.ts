@@ -28,11 +28,11 @@ const cache = new Map<string, CacheEntry>();
 async function fetchCommuneBals(
   codeCommune: string,
 ): Promise<ExtendedBaseLocaleDto[]> {
-  // Recherche publique : les BAL ne contiennent plus aucun secret (et une
-  // BAL supprimée l'est définitivement, sans corbeille)
+  // Recherche publique : sans authentification, l'API ne renvoie ni token
+  // ni emails. Les BAL dans la corbeille sont exclues.
   const { data, error, response } = await searchBaseLocale({
     client: createPublicClient(),
-    query: { commune: codeCommune, limit: SEARCH_LIMIT },
+    query: { commune: codeCommune, deleted: "false", limit: SEARCH_LIMIT },
   });
 
   if (error || !data) {
@@ -104,8 +104,10 @@ export function invalidateCommune(codeInsee: string): void {
   cache.delete(codeInsee);
 }
 
-// Crée une BAL pour la commune, avec un JWT de délégation de cette commune :
-// la création n'est plus publique côté API.
+// Crée une BAL pour la commune, avec un JWT de délégation de cette commune.
+// L'agent (email de la session) est enregistré comme administrateur de la BAL.
+// La réponse contient le token de la BAL : à ne jamais renvoyer tel quel au
+// navigateur (stripToken).
 export async function createCommuneBal(
   session: SessionUser,
   codeCommune: string,
@@ -116,6 +118,7 @@ export async function createCommuneBal(
     body: {
       nom,
       commune: codeCommune,
+      emails: [session.email],
       otherBalPublishedIgnored: false,
     },
   });

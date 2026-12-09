@@ -4,6 +4,7 @@ import {
   type CommuneRouteParams,
 } from "@/lib/auth/commune-access";
 import { createCommuneBal, listCommuneBals } from "@/lib/api-bal/bal-access";
+import { stripToken } from "@/lib/api-bal/proxy";
 
 const NOM_MAX_LENGTH = 200;
 
@@ -18,7 +19,7 @@ export async function GET(
 
   try {
     const bals = await listCommuneBals(codeCommune);
-    return NextResponse.json(bals);
+    return NextResponse.json(stripToken(bals));
   } catch (error) {
     console.error("[api/adresses/bases-locales] GET", error);
     return NextResponse.json(
@@ -39,9 +40,8 @@ export async function POST(
   const session = await authorizeCommuneRequest(codeCommune, "adresses");
   if (session instanceof Response) return session;
 
-  // Pas de création de BAL en mode support (repris de main). La raison
-  // d'origine (email de l'agent support enregistré comme administrateur de la
-  // BAL) a disparu avec les emails de BAL : à confirmer.
+  // Pas de création de BAL en mode support : l'email de l'agent support
+  // serait enregistré comme administrateur de la BAL.
   if (session.superAdmin) {
     return NextResponse.json(
       { error: "Création de BAL impossible en mode support" },
@@ -64,7 +64,7 @@ export async function POST(
 
   try {
     const bal = await createCommuneBal(session, codeCommune, nom.trim());
-    return NextResponse.json(bal, { status: 201 });
+    return NextResponse.json(stripToken(bal), { status: 201 });
   } catch (error) {
     console.error("[api/adresses/bases-locales] POST", error);
     return NextResponse.json(

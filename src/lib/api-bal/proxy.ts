@@ -25,6 +25,10 @@ const ALLOWED_RESOURCES = new Set([
   "commune",
 ]);
 
+// Sous-routes d'une BAL jamais exposées à l'éditeur : renouvellement du token
+// (couperait l'accès des utilisateurs de mes-adresses) et récupération d'accès.
+const FORBIDDEN_BAL_SUBRESOURCES = new Set(["token", "recovery"]);
+
 // Vérifie que le chemin demandé (après /api/communes/{code}/adresses/bal/{balId}/)
 // est autorisé.
 // Exemples OK : v2/voies/abc, v2/bases-locales/{balId}/voies
@@ -34,13 +38,17 @@ export function isAllowedPath(balId: string, path: string[]): boolean {
     return false;
   }
 
-  const [version, resource, resourceId] = path;
+  const [version, resource, resourceId, subResource] = path;
   if (version !== "v2" || !ALLOWED_RESOURCES.has(resource)) {
     return false;
   }
 
   if (resource === "bases-locales") {
-    return resourceId === balId;
+    return (
+      resourceId === balId &&
+      !FORBIDDEN_BAL_SUBRESOURCES.has(subResource) &&
+      !path.includes("recovery")
+    );
   }
 
   if (resource === "signalements") {
@@ -48,6 +56,23 @@ export function isAllowedPath(balId: string, path: string[]): boolean {
   }
 
   return true;
+}
+
+// Retire récursivement toute clé "token" d'une réponse JSON : l'API renvoie le
+// token de la BAL à ses admins, dont le JWT de délégation. Ce secret permanent
+// ne doit jamais sortir du serveur (il donnerait un accès direct à la BAL).
+export function stripToken(value: unknown): unknown {
+  if (Array.isArray(value)) {
+    return value.map(stripToken);
+  }
+  if (value && typeof value === "object") {
+    return Object.fromEntries(
+      Object.entries(value)
+        .filter(([key]) => key !== "token")
+        .map(([key, child]) => [key, stripToken(child)]),
+    );
+  }
+  return value;
 }
 
 async function toClientResponse(upstream: Response): Promise<Response> {
@@ -61,7 +86,13 @@ async function toClientResponse(upstream: Response): Promise<Response> {
     return new NextResponse(null, { status: upstream.status, headers });
   }
 
-  // JSON, CSV, PDF, tuiles... : transmis tels quels
+  if (upstream.headers.get("content-type")?.includes("application/json")) {
+    const text = await upstream.text();
+    const body = text ? JSON.stringify(stripToken(JSON.parse(text))) : null;
+    return new NextResponse(body, { status: upstream.status, headers });
+  }
+
+  // CSV, PDF, tuiles... : transmis tels quels
   return new NextResponse(upstream.body, { status: upstream.status, headers });
 }
 

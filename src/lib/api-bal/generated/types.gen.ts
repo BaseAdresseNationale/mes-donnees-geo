@@ -29,6 +29,7 @@ export type Numero = {
     banId: string;
     createdAt: string;
     updatedAt: string;
+    deletedAt: string;
     balId: string;
     voieId: string;
     toponymeId: string;
@@ -50,6 +51,7 @@ export type Voie = {
     banId: string;
     createdAt: string;
     updatedAt: string;
+    deletedAt: string;
     balId: string;
     nom: string;
     nomAlt: {
@@ -74,13 +76,16 @@ export type BaseLocale = {
     banId: string;
     createdAt: string;
     updatedAt: string;
+    deletedAt: string;
     nom: string;
     communeNom?: string;
     communeNomsAlt: {
         [key: string]: unknown;
     };
     commune: string;
-    status: 'draft' | 'published' | 'replaced';
+    emails: Array<string>;
+    token: string;
+    status: 'draft' | 'published' | 'demo' | 'replaced';
     importType: 'api-depot' | 'ban' | 'csv';
     habilitationId: string;
     sync: BaseLocaleSync;
@@ -95,6 +100,7 @@ export type Toponyme = {
     banId: string;
     createdAt: string;
     updatedAt: string;
+    deletedAt: string;
     balId: string;
     nom: string;
     nomAlt: {
@@ -144,6 +150,7 @@ export type ExtendedVoieDto = {
     banId: string;
     createdAt: string;
     updatedAt: string;
+    deletedAt: string;
     balId: string;
     nom: string;
     nomAlt: {
@@ -191,6 +198,10 @@ export type UpdateVoieDto = {
     comment?: string | null;
 };
 
+export type RestoreVoieDto = {
+    numerosIds: Array<string> | null;
+};
+
 export type CreateNumeroDto = {
     numero: number;
     suffixe?: string | null;
@@ -211,6 +222,7 @@ export type ExtentedToponymeDto = {
     banId: string;
     createdAt: string;
     updatedAt: string;
+    deletedAt: string;
     balId: string;
     nom: string;
     nomAlt: {
@@ -243,8 +255,14 @@ export type UpdateToponymeDto = {
 
 export type CreateBaseLocaleDto = {
     nom: string;
+    emails: Array<string>;
     commune: string;
     otherBalPublishedIgnored: boolean;
+};
+
+export type CreateDemoBaseLocaleDto = {
+    commune: string;
+    populate?: boolean | null;
 };
 
 export type ExtendedBaseLocaleDto = {
@@ -252,13 +270,16 @@ export type ExtendedBaseLocaleDto = {
     banId: string;
     createdAt: string;
     updatedAt: string;
+    deletedAt: string;
     nom: string;
     communeNom?: string;
     communeNomsAlt: {
         [key: string]: unknown;
     };
     commune: string;
-    status: 'draft' | 'published' | 'replaced';
+    emails: Array<string>;
+    token: string;
+    status: 'draft' | 'published' | 'demo' | 'replaced';
     importType: 'api-depot' | 'ban' | 'csv';
     habilitationId: string;
     sync: BaseLocaleSync;
@@ -288,13 +309,14 @@ export type BaseLocaleWithHabilitationDto = {
     banId: string;
     createdAt: string;
     updatedAt: string;
+    deletedAt: string;
     nom: string;
     communeNom?: string;
     communeNomsAlt: {
         [key: string]: unknown;
     };
     commune: string;
-    status: 'draft' | 'published' | 'replaced';
+    status: 'draft' | 'published' | 'demo' | 'replaced';
     importType: 'api-depot' | 'ban' | 'csv';
     habilitationId: string;
     sync: BaseLocaleSync;
@@ -313,7 +335,13 @@ export type UpdateBaseLocaleDto = {
     communeNomsAlt?: {
         [key: string]: unknown;
     } | null;
+    emails?: Array<string>;
     settings?: BaseLocaleSetting | null;
+};
+
+export type UpdateBaseLocaleDemoDto = {
+    nom: string;
+    email: string;
 };
 
 export type ImportFileBaseLocaleDto = {
@@ -323,6 +351,20 @@ export type ImportFileBaseLocaleDto = {
     commune: string;
     voies: number;
     numeros: number;
+};
+
+export type RecoverBaseLocaleDto = {
+    id?: string | null;
+    email: string;
+};
+
+export type RecoverCommuneDto = {
+    codeCommune: string;
+};
+
+export type AllDeletedInBalDto = {
+    voies: Array<Voie>;
+    toponymes: Array<Toponyme>;
 };
 
 export type SearchNumeroDto = {
@@ -442,6 +484,7 @@ export type CommuneBalDto = {
 export type FusionCommunesDto = {
     codeCommune: string;
     nom: string;
+    emails: Array<string>;
     communes?: Array<CommuneBalDto>;
 };
 
@@ -593,6 +636,21 @@ export type GenerateArreteDeNumerotationResponses = {
 
 export type GenerateArreteDeNumerotationResponse = GenerateArreteDeNumerotationResponses[keyof GenerateArreteDeNumerotationResponses];
 
+export type SoftDeleteNumeroData = {
+    body?: never;
+    path: {
+        numeroId: string;
+    };
+    query?: never;
+    url: '/v2/numeros/{numeroId}/soft-delete';
+};
+
+export type SoftDeleteNumeroResponses = {
+    200: Numero;
+};
+
+export type SoftDeleteNumeroResponse = SoftDeleteNumeroResponses[keyof SoftDeleteNumeroResponses];
+
 export type DeleteVoieData = {
     body?: never;
     path: {
@@ -653,12 +711,44 @@ export type FindVoieMetasResponses = {
 
 export type FindVoieMetasResponse = FindVoieMetasResponses[keyof FindVoieMetasResponses];
 
-export type FindVoieNumerosData = {
+export type SoftDeleteVoieData = {
     body?: never;
     path: {
         voieId: string;
     };
     query?: never;
+    url: '/v2/voies/{voieId}/soft-delete';
+};
+
+export type SoftDeleteVoieResponses = {
+    200: Voie;
+};
+
+export type SoftDeleteVoieResponse = SoftDeleteVoieResponses[keyof SoftDeleteVoieResponses];
+
+export type RestoreVoieData = {
+    body: RestoreVoieDto;
+    path: {
+        voieId: string;
+    };
+    query?: never;
+    url: '/v2/voies/{voieId}/restore';
+};
+
+export type RestoreVoieResponses = {
+    200: Voie;
+};
+
+export type RestoreVoieResponse = RestoreVoieResponses[keyof RestoreVoieResponses];
+
+export type FindVoieNumerosData = {
+    body?: never;
+    path: {
+        voieId: string;
+    };
+    query?: {
+        isdeleted?: boolean;
+    };
     url: '/v2/voies/{voieId}/numeros';
 };
 
@@ -796,6 +886,36 @@ export type UpdateToponymeResponses = {
 
 export type UpdateToponymeResponse = UpdateToponymeResponses[keyof UpdateToponymeResponses];
 
+export type SoftDeleteToponymeData = {
+    body?: never;
+    path: {
+        toponymeId: string;
+    };
+    query?: never;
+    url: '/v2/toponymes/{toponymeId}/soft-delete';
+};
+
+export type SoftDeleteToponymeResponses = {
+    200: Toponyme;
+};
+
+export type SoftDeleteToponymeResponse = SoftDeleteToponymeResponses[keyof SoftDeleteToponymeResponses];
+
+export type RestoreToponymeData = {
+    body?: never;
+    path: {
+        toponymeId: string;
+    };
+    query?: never;
+    url: '/v2/toponymes/{toponymeId}/restore';
+};
+
+export type RestoreToponymeResponses = {
+    200: Toponyme;
+};
+
+export type RestoreToponymeResponse = RestoreToponymeResponses[keyof RestoreToponymeResponses];
+
 export type FindToponymeNumerosData = {
     body?: never;
     path: {
@@ -824,13 +944,28 @@ export type CreateBaseLocaleResponses = {
 
 export type CreateBaseLocaleResponse = CreateBaseLocaleResponses[keyof CreateBaseLocaleResponses];
 
+export type CreateBaseLocaleDemoData = {
+    body: CreateDemoBaseLocaleDto;
+    path?: never;
+    query?: never;
+    url: '/v2/bases-locales/create-demo';
+};
+
+export type CreateBaseLocaleDemoResponses = {
+    200: BaseLocale;
+};
+
+export type CreateBaseLocaleDemoResponse = CreateBaseLocaleDemoResponses[keyof CreateBaseLocaleDemoResponses];
+
 export type SearchBaseLocaleData = {
     body?: never;
     path?: never;
     query?: {
         limit?: string;
         offset?: string;
+        deleted?: string;
         commune?: string;
+        email?: string;
         status?: string;
         current?: string;
     };
@@ -876,7 +1011,9 @@ export type FindBaseLocaleData = {
     path: {
         baseLocaleId: string;
     };
-    query?: never;
+    query?: {
+        isExist?: boolean;
+    };
     url: '/v2/bases-locales/{baseLocaleId}';
 };
 
@@ -901,6 +1038,21 @@ export type UpdateBaseLocaleResponses = {
 
 export type UpdateBaseLocaleResponse = UpdateBaseLocaleResponses[keyof UpdateBaseLocaleResponses];
 
+export type UpdateBaseLocaleDemoToDraftData = {
+    body: UpdateBaseLocaleDemoDto;
+    path: {
+        baseLocaleId: string;
+    };
+    query?: never;
+    url: '/v2/bases-locales/{baseLocaleId}/transform-to-draft';
+};
+
+export type UpdateBaseLocaleDemoToDraftResponses = {
+    200: BaseLocale;
+};
+
+export type UpdateBaseLocaleDemoToDraftResponse = UpdateBaseLocaleDemoToDraftResponses[keyof UpdateBaseLocaleDemoToDraftResponses];
+
 export type UploadCsvBalFileData = {
     body: {
         file?: Blob | File;
@@ -917,6 +1069,42 @@ export type UploadCsvBalFileResponses = {
 };
 
 export type UploadCsvBalFileResponse = UploadCsvBalFileResponses[keyof UploadCsvBalFileResponses];
+
+export type RecoveryBasesLocalesData = {
+    body: RecoverBaseLocaleDto;
+    path?: never;
+    query?: never;
+    url: '/v2/bases-locales/recovery';
+};
+
+export type RecoveryBasesLocalesResponses = {
+    204: void;
+};
+
+export type RecoveryBasesLocalesResponse = RecoveryBasesLocalesResponses[keyof RecoveryBasesLocalesResponses];
+
+export type RecoveryBasesLocalesByCommuneData = {
+    body: RecoverCommuneDto;
+    path?: never;
+    query?: never;
+    url: '/v2/bases-locales/recovery/commune';
+};
+
+export type RecoveryBasesLocalesByCommuneResponses = {
+    204: void;
+};
+
+export type RecoveryBasesLocalesByCommuneResponse = RecoveryBasesLocalesByCommuneResponses[keyof RecoveryBasesLocalesByCommuneResponses];
+
+export type RecoveryBaseLocaleData = {
+    body?: never;
+    path: {
+        token: string;
+        baseLocaleId: string;
+    };
+    query?: never;
+    url: '/v2/bases-locales/{baseLocaleId}/{token}/recovery';
+};
 
 export type PopulateBaseLocaleData = {
     body?: never;
@@ -947,6 +1135,21 @@ export type IsPopulatingBaseLocaleResponses = {
 };
 
 export type IsPopulatingBaseLocaleResponse = IsPopulatingBaseLocaleResponses[keyof IsPopulatingBaseLocaleResponses];
+
+export type RenewTokenBaseLocaleData = {
+    body?: never;
+    path: {
+        baseLocaleId: string;
+    };
+    query?: never;
+    url: '/v2/bases-locales/{baseLocaleId}/token/renew';
+};
+
+export type RenewTokenBaseLocaleResponses = {
+    200: BaseLocale;
+};
+
+export type RenewTokenBaseLocaleResponse = RenewTokenBaseLocaleResponses[keyof RenewTokenBaseLocaleResponses];
 
 export type FindBaseLocaleParcellesData = {
     body?: never;
@@ -1007,6 +1210,21 @@ export type ResumeBaseLocaleResponses = {
 };
 
 export type ResumeBaseLocaleResponse = ResumeBaseLocaleResponses[keyof ResumeBaseLocaleResponses];
+
+export type FindAllDeletedData = {
+    body?: never;
+    path: {
+        baseLocaleId: string;
+    };
+    query?: never;
+    url: '/v2/bases-locales/{baseLocaleId}/all/deleted';
+};
+
+export type FindAllDeletedResponses = {
+    200: AllDeletedInBalDto;
+};
+
+export type FindAllDeletedResponse = FindAllDeletedResponses[keyof FindAllDeletedResponses];
 
 export type FindNumerosData = {
     body?: never;
@@ -1072,6 +1290,21 @@ export type UpdateNumerosResponses = {
 };
 
 export type UpdateNumerosResponse = UpdateNumerosResponses[keyof UpdateNumerosResponses];
+
+export type SoftDeleteNumerosData = {
+    body: DeleteBatchNumeroDto;
+    path: {
+        baseLocaleId: string;
+    };
+    query?: never;
+    url: '/v2/bases-locales/{baseLocaleId}/numeros/batch/soft-delete';
+};
+
+export type SoftDeleteNumerosResponses = {
+    200: BatchNumeroResponseDto;
+};
+
+export type SoftDeleteNumerosResponse = SoftDeleteNumerosResponses[keyof SoftDeleteNumerosResponses];
 
 export type FindBaseLocaleVoiesData = {
     body?: never;
