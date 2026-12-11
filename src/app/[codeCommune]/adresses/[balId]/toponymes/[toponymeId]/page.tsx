@@ -33,8 +33,8 @@ export default async function ToponymePage({
   const { codeCommune, balId, toponymeId } = await params;
 
   const [toponyme, { data: numeros }] = await Promise.all([
-    requireBalToponyme(balId, toponymeId),
-    requireBalClient(balId).then((client) =>
+    requireBalToponyme(codeCommune, balId, toponymeId),
+    requireBalClient(codeCommune, balId).then((client) =>
       findToponymeNumeros({ client, path: { toponymeId }, throwOnError: true }),
     ),
   ]);

@@ -115,7 +115,7 @@ export function ToponymeForm({
   const isEdit = toponyme !== undefined;
   // Annuler : retour au toponyme modifié, ou à la liste en création
   const cancelHref = isEdit ? `${toponymesHref}/${toponyme.id}` : toponymesHref;
-  const { contour: communeContour } = useCommune();
+  const { codeInsee: codeCommune, contour: communeContour } = useCommune();
   const router = useRouter();
   // Recharge la carte et le compteur des modifications à publier
   const notifyBalChanged = useBalChanged();
@@ -179,7 +179,7 @@ export function ToponymeForm({
       setFieldErrors((errors) => ({ ...errors, numeros: undefined }));
 
       const { data, error } = await searchNumerosInPolygon({
-        client: createBalClient(balId),
+        client: createBalClient(codeCommune, balId),
         path: { baseLocaleId: balId },
         body: { polygon: ring },
       });
@@ -214,7 +214,7 @@ export function ToponymeForm({
         return [...current, ...added];
       });
     },
-    [balId, numeros, voieNames],
+    [balId, codeCommune, numeros, voieNames],
   );
 
   usePolygonDraw(drawing, handlePolygon);
@@ -266,7 +266,7 @@ export function ToponymeForm({
     const addedIds = addedNumeros.map(({ id }) => id);
 
     startTransition(async () => {
-      const client = createBalClient(balId);
+      const client = createBalClient(codeCommune, balId);
       const { data, error, response } = isEdit
         ? await updateToponyme({
             client,

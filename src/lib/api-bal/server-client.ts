@@ -1,5 +1,7 @@
 import "server-only";
+import type { SessionUser } from "@/lib/auth/session";
 import { createClient, createConfig } from "./generated/client";
+import { signDelegationToken } from "./delegation";
 
 // URL de mes-adresses-api SANS le /v2 : les chemins générés le contiennent déjà.
 export function mesAdressesApiUrl(): string {
@@ -10,32 +12,25 @@ export function mesAdressesApiUrl(): string {
   return url.replace(/\/+$/, "");
 }
 
-// Client qui appelle directement mes-adresses-api avec le token d'une BAL.
-// Une instance par requête : ne jamais mettre de token sur le client global
-// généré, il serait partagé entre tous les utilisateurs du serveur.
-export function createServerBalClient(token: string) {
-  return createClient(
-    createConfig({
-      baseUrl: mesAdressesApiUrl(),
-      auth: token,
-    }),
-  );
+// Client sans authentification, pour les routes publiques de l'API
+// (recherche et lecture des BAL).
+export function createPublicClient() {
+  return createClient(createConfig({ baseUrl: mesAdressesApiUrl() }));
 }
 
-// Client « de confiance » pour les routes /v2/trusted-client de mes-adresses-api.
-// Le secret est envoyé dans le header x-client-secret (déclaré dans le Swagger),
-// l'email de l'agent dans x-acting-user pour la traçabilité côté API.
-export function createTrustedClient(actingUserEmail: string) {
-  const secret = process.env.MES_DONNEES_GEO_CLIENT_SECRET;
-  if (!secret) {
-    throw new Error("MES_DONNEES_GEO_CLIENT_SECRET manquant.");
-  }
-
+// Client authentifié par un JWT de délégation pour une commune : l'API
+// n'accorde les droits d'écriture que sur les BAL de cette commune.
+// Un jeton neuf est signé à chaque appel. À ne créer qu'après avoir vérifié
+// que la session a le plugin adresses sur la commune ; une instance par
+// requête, jamais sur le client global généré (partagé entre utilisateurs).
+export function createDelegatedClient(
+  session: SessionUser,
+  codeCommune: string,
+) {
   return createClient(
     createConfig({
       baseUrl: mesAdressesApiUrl(),
-      auth: secret,
-      headers: { "x-acting-user": actingUserEmail },
+      auth: () => signDelegationToken(session, codeCommune),
     }),
   );
 }

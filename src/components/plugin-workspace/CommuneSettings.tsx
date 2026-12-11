@@ -9,6 +9,7 @@ import {
   Switch,
 } from "@gouvfr-lasuite/ui-components";
 import { useCommune } from "@/contexts/CommuneContext";
+import { communeApiUrl } from "@/lib/http/commune-api";
 import { formatCommuneName } from "@/lib/geo/commune";
 import styles from "./CommuneSettings.module.css";
 import ResponsiveImage from "../common/responsive-image";
@@ -61,7 +62,7 @@ export function CommuneSettings({
       .filter((p) => p.id !== currentPluginId && !enabledById[p.id])
       .map((p) => p.id);
     try {
-      const res = await fetch("/api/commune/settings", {
+      const res = await fetch(communeApiUrl(commune.codeInsee, "settings"), {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ disabledPlugins }),

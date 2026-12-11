@@ -131,9 +131,17 @@ enums, `nom` ≤ 200 caractères, coordonnées dans WGS84.
 
 ## Authentification
 
-En développement, l'auth ProConnect est **stubbée** : `POST /auth/login` crée une session locale avec une identité fictive. En production, on branche le vrai flux OIDC ProConnect (`openid-client`).
+Connexion **ProConnect** (OIDC, `openid-client`), puis calcul des droits auprès de l'**Espace Opérateur** de La Suite territoriale (API `entitlements`, un service par plugin) :
 
-Cookie de session HttpOnly + SameSite=Lax, signé.
+- **adresses** : communes dont `can_admin_communes` contient le canal `channel_mesadresses` ;
+- **voies-locales** : commune de l'organisation ProConnect (SIRET résolu via Sirene) si le service est activé (`can_access`) ;
+- refus si l'Espace Opérateur invalide le SIRET (`oidc_valid: false`) ; sans aucune commune, la page `/acces-refuse` propose les opérateurs auprès desquels demander l'accès.
+
+La session (cookie HttpOnly, SameSite=Lax, signé, 8 h) contient les communes autorisées et leurs plugins. Pages sous `/[codeCommune]` et routes sous `/api/communes/[codeCommune]` vérifient la commune de l'URL contre ces droits ; avec plusieurs communes, l'agent choisit sur `/communes`.
+
+### mes-adresses-api (plugin adresses)
+
+Le serveur appelle mes-adresses-api avec un **JWT de délégation** Ed25519 valable 5 minutes et limité à une commune, signé par `MES_ADRESSES_DELEGATION_PRIVATE_KEY` (identifiant `MES_ADRESSES_DELEGATION_KEY_ID`). La clé publique est déclarée côté API dans `MES_DONNEES_GEO_PUBLIC_KEYS` sous le même identifiant. Le navigateur passe par le proxy `/api/communes/[code]/adresses/bal/[balId]/…` et ne voit jamais le jeton.
 
 ### Mode support (super admin)
 
@@ -165,7 +173,7 @@ cp .env.example .env.local
 npm run dev
 ```
 
-Ouvrir http://localhost:3006. Cliquer sur « Se connecter » (stub ProConnect).
+Ouvrir http://localhost:3006 et se connecter avec ProConnect (environnement d'intégration, voir `.env.example`).
 
 ### PostGIS (optionnel en dev)
 
@@ -195,7 +203,7 @@ Les migrations liées à PostGIS (extensions, types `geometry`, triggers) sont
 ```
 src/
 ├── app/                    Routes Next.js (App Router)
-│   ├── auth/               Endpoints ProConnect (stub)
+│   ├── auth/               Connexion ProConnect + droits Espace Opérateur
 │   ├── carte/              Interface principale (onglets + carte)
 │   └── api/                CRUD REST par plugin
 ├── components/             Composants partagés (Map, Layout…)

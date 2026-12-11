@@ -9,7 +9,7 @@ export default async function BalVoiesPage({
   params: Promise<{ codeCommune: string; balId: string }>;
 }) {
   const { codeCommune, balId } = await params;
-  const client = await requireBalClient(balId);
+  const client = await requireBalClient(codeCommune, balId);
 
   const { data: voies } = await findBaseLocaleVoies({
     client,

@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { getSession } from "@/lib/auth/session";
+import { fetchCommuneName } from "@/lib/geo/commune";
 import { AdminPageContent } from "@/components/admin/AdminPageContent";
 
 export const metadata = {
@@ -15,14 +16,15 @@ export default async function AdminPage() {
     .join(" ")
     .trim();
 
+  const [codeInsee] = Object.keys(session.communes);
+  const nom = codeInsee
+    ? ((await fetchCommuneName(codeInsee).catch(() => null)) ?? codeInsee)
+    : null;
+
   return (
     <AdminPageContent
       user={{ email: session.email, fullName: fullName || session.email }}
-      currentCommune={
-        session.communeInsee
-          ? { codeInsee: session.communeInsee, nom: session.communeName }
-          : null
-      }
+      currentCommune={codeInsee && nom ? { codeInsee, nom } : null}
     />
   );
 }

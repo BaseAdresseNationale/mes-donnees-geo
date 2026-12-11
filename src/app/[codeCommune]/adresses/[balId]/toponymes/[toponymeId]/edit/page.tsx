@@ -13,10 +13,10 @@ export default async function ToponymeEditPage({
   params: Promise<{ codeCommune: string; balId: string; toponymeId: string }>;
 }) {
   const { codeCommune, balId, toponymeId } = await params;
-  const client = await requireBalClient(balId);
+  const client = await requireBalClient(codeCommune, balId);
 
   const [toponyme, { data: numeros }, { data: voies }] = await Promise.all([
-    requireBalToponyme(balId, toponymeId),
+    requireBalToponyme(codeCommune, balId, toponymeId),
     findToponymeNumeros({ client, path: { toponymeId }, throwOnError: true }),
     findBaseLocaleVoies({
       client,

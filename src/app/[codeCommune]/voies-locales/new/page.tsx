@@ -1,14 +1,19 @@
-import { requireSession } from "@/lib/auth/session";
+import { requireCommuneAccess } from "@/lib/auth/commune-access";
 import { getLocalPaths } from "@/lib/db/voies-locales";
 import { LocalPathForm } from "@/components/voies-locales/form/LocalPathForm";
 
-export default async function LocalPathNewPage() {
-  const session = await requireSession();
-  const otherPaths = await getLocalPaths(session.communeInsee);
+export default async function LocalPathNewPage({
+  params,
+}: {
+  params: Promise<{ codeCommune: string }>;
+}) {
+  const { codeCommune } = await params;
+  await requireCommuneAccess(codeCommune, "voies-locales");
+  const otherPaths = await getLocalPaths(codeCommune);
 
   return (
     <LocalPathForm
-      codeCommune={session.communeInsee}
+      codeCommune={codeCommune}
       otherPaths={otherPaths}
     />
   );

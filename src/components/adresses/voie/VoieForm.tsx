@@ -10,6 +10,7 @@ import {
   TextArea,
 } from "@gouvfr-lasuite/ui-components";
 import { createBalClient } from "@/lib/api-bal/browser-client";
+import { useCommune } from "@/contexts/CommuneContext";
 import { createVoie, updateVoie } from "@/lib/api-bal/generated/sdk.gen";
 import type {
   ExtendedVoieDto,
@@ -69,6 +70,7 @@ export function VoieForm({
   // Annuler : retour à la voie modifiée, ou à la liste en création
   const cancelHref = isEdit ? `${voiesHref}/${voie.id}` : voiesHref;
   const router = useRouter();
+  const { codeInsee: codeCommune } = useCommune();
   // Recharge la carte et le compteur des modifications à publier
   const notifyBalChanged = useBalChanged();
   const [pending, startTransition] = useTransition();
@@ -112,7 +114,7 @@ export function VoieForm({
     };
 
     startTransition(async () => {
-      const client = createBalClient(balId);
+      const client = createBalClient(codeCommune, balId);
       const { data, error, response } = isEdit
         ? await updateVoie({ client, path: { voieId: voie.id }, body })
         : await createVoie({ client, path: { baseLocaleId: balId }, body });

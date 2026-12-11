@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getSession, setSession } from "@/lib/auth/session";
+import { ESPACE_OPERATEUR_PLUGINS } from "@/lib/espace-operateur/access";
 import { fetchCommuneName, isValidInseeCode } from "@/lib/geo/commune";
 import { resolveAppUrl } from "@/lib/http/request-url";
 
@@ -34,11 +35,12 @@ export async function POST(request: Request): Promise<Response> {
     `[auth] super admin ${session.email} bascule sur la commune ${codeInsee} (${nom})`,
   );
 
+  // Une seule commune à la fois, avec tous les plugins soumis à l'Espace
+  // Opérateur : le support agit comme un agent de cette commune (y compris
+  // auprès de mes-adresses-api, via le JWT de délégation).
   await setSession({
     ...session,
-    communeInsee: codeInsee,
-    communeName: nom,
-    communeSiret: "",
+    communes: { [codeInsee]: [...ESPACE_OPERATEUR_PLUGINS] },
   });
 
   return NextResponse.redirect(resolveAppUrl(request, `/${codeInsee}`), {

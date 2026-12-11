@@ -32,6 +32,7 @@ import {
 } from "@/components/common/left-panel-list/LeftPanelFilterModal";
 import styles from "./LocalPathImportBdTopo.module.css";
 import { loadBdTopoPreview } from "./load-bd-topo-preview";
+import { communeApiUrl } from "@/lib/http/commune-api";
 import { trackEvent } from "@/lib/analytics/matomo";
 import {
   readImportJob,
@@ -173,7 +174,10 @@ export function LocalPathImportBdTopo({
       enabled: jobId !== null,
       queryFn: async ({ signal }) => {
         const response = await fetch(
-          `/api/voies-locales/import/bd-topo/jobs/${jobId}`,
+          communeApiUrl(
+            codeCommune,
+            `voies-locales/import/bd-topo/jobs/${jobId}`,
+          ),
           { signal, cache: "no-store" },
         );
         if (response.status === 404) {
@@ -260,7 +264,7 @@ export function LocalPathImportBdTopo({
 
   useEffect(() => {
     const controller = new AbortController();
-    loadBdTopoPreview(controller.signal, (previewId, count) => {
+    loadBdTopoPreview(codeCommune, controller.signal, (previewId, count) => {
       notifyPreviewSuccess(previewId, count);
     })
       .then((data) => {
@@ -393,11 +397,14 @@ export function LocalPathImportBdTopo({
     setImportError(null);
     setSubmitting(true);
     try {
-      const res = await fetch("/api/voies-locales/import/bd-topo", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ keys: [...selected] }),
-      });
+      const res = await fetch(
+        communeApiUrl(codeCommune, "voies-locales/import/bd-topo"),
+        {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ keys: [...selected] }),
+        },
+      );
       const data = await res.json();
       if (!res.ok) {
         const message = data.error ?? "Échec de l'import.";

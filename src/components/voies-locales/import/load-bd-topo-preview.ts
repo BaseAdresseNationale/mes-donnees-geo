@@ -1,3 +1,4 @@
+import { communeApiUrl } from "@/lib/http/commune-api";
 import type { AssembledLocalPathResponse } from "./types";
 
 function waitForNextPoll(signal: AbortSignal): Promise<void> {
@@ -16,13 +17,17 @@ function waitForNextPoll(signal: AbortSignal): Promise<void> {
 }
 
 export async function loadBdTopoPreview(
+  codeCommune: string,
   signal: AbortSignal,
   onSuccess?: (jobId: string, count: number) => void,
 ): Promise<AssembledLocalPathResponse[]> {
-  const response = await fetch("/api/voies-locales/import/bd-topo", {
-    signal,
-    cache: "no-store",
-  });
+  const response = await fetch(
+    communeApiUrl(codeCommune, "voies-locales/import/bd-topo"),
+    {
+      signal,
+      cache: "no-store",
+    },
+  );
   const job = await response.json();
   if (!response.ok) {
     throw new Error(
@@ -35,7 +40,10 @@ export async function loadBdTopoPreview(
   while (true) {
     signal.throwIfAborted();
     const statusResponse = await fetch(
-      `/api/voies-locales/import/bd-topo/jobs/${encodeURIComponent(job.jobId)}`,
+      communeApiUrl(
+        codeCommune,
+        `voies-locales/import/bd-topo/jobs/${encodeURIComponent(job.jobId)}`,
+      ),
       { signal, cache: "no-store" },
     );
     const status = await statusResponse.json();

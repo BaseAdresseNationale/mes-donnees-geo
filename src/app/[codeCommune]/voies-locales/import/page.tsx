@@ -1,8 +1,13 @@
-import { requireSession } from "@/lib/auth/session";
+import { requireCommuneAccess } from "@/lib/auth/commune-access";
 import { LocalPathImportBdTopo } from "@/components/voies-locales/import/LocalPathImportBdTopo";
 
-export default async function LocalPathImportBdTopoPage() {
-  const session = await requireSession();
+export default async function LocalPathImportBdTopoPage({
+  params,
+}: {
+  params: Promise<{ codeCommune: string }>;
+}) {
+  const { codeCommune } = await params;
+  await requireCommuneAccess(codeCommune, "voies-locales");
 
-  return <LocalPathImportBdTopo codeCommune={session.communeInsee} />;
+  return <LocalPathImportBdTopo codeCommune={codeCommune} />;
 }
