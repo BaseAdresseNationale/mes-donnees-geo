@@ -4,10 +4,7 @@ import { withSentryConfig } from "@sentry/nextjs/config";
 const nextConfig = {
   output: "standalone",
   reactStrictMode: true,
-  transpilePackages: [
-    "@gouvfr-lasuite/ui-components",
-    "@gouvfr-lasuite/ui-tokens",
-  ],
+  transpilePackages: ["@gouvfr-lasuite/ui-components"],
   images: {
     remotePatterns: [
       {

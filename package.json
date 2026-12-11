@@ -27,8 +27,7 @@
     "push-staging": "./scripts/push-staging.sh"
   },
   "dependencies": {
-    "@gouvfr-lasuite/ui-components": "^0.29.0",
-    "@gouvfr-lasuite/ui-tokens": "^3.1.0",
+    "@gouvfr-lasuite/ui-components": "^2.1.0",
     "@prisma/adapter-pg": "^7.9.1",
     "@prisma/client": "^7.9.1",
     "@sentry/nextjs": "^11.21.0",
@@ -54,6 +53,7 @@
   },
   "devDependencies": {
     "@eslint/eslintrc": "^3.3.6",
+    "@gouvfr-lasuite/ui-tokens": "^3.2.1",
     "@hey-api/openapi-ts": "0.99.0",
     "@swc/core": "^1.16.22",
     "@swc/jest": "^0.2.39",

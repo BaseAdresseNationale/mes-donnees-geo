@@ -64,7 +64,7 @@ export function ThemeContextProvider({ children }: { children: ReactNode }) {
     </div>
   ) : (
     <ThemeContext.Provider value={value}>
-      <CunninghamProvider theme={theme}>
+      <CunninghamProvider theme={theme} currentLocale="fr-FR">
         <ToastProvider>{children}</ToastProvider>
       </CunninghamProvider>
     </ThemeContext.Provider>

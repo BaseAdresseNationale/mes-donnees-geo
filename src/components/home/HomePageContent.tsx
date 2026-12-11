@@ -43,15 +43,15 @@ export function HomePageContent() {
         externalLinks={[
           {
             href: "https://github.com/BaseAdresseNationale/mes-donnees-geo",
-            label: "Github",
-          },
-          {
-            href: "https://www.numerique.gouv.fr/numerique-etat/dinum/",
-            label: "DINUM",
+            label: "Code source",
           },
           {
             href: "https://anct.gouv.fr/",
             label: "ANCT",
+          },
+          {
+            href: "https://www.data.gouv.fr/",
+            label: "data.gouv.fr",
           },
         ]}
         legalLinks={[
