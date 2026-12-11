@@ -11,6 +11,7 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build && node copy-assets.cjs",
+    "build-theme": "cunningham -g css,scss,ts -o src/styles",
     "start": "HOSTNAME=0.0.0.0 node .next/standalone/server.js",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
@@ -63,6 +64,7 @@
     "@types/react": "^19.0.2",
     "@types/react-dom": "^19.0.2",
     "@types/uuid": "^10.0.0",
+    "deepmerge": "^4.3.1",
     "dotenv": "^17.4.2",
     "eslint": "^9.17.0",
     "eslint-config-next": "^16.3.0",
