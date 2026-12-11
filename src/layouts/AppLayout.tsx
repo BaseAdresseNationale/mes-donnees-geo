@@ -1,9 +1,5 @@
-import {
-  Badge,
-  LaGaufreV2,
-  MainLayout,
-  UserMenu,
-} from "@gouvfr-lasuite/ui-components";
+import { Badge, MainLayout, UserMenu } from "@gouvfr-lasuite/ui-components";
+import { LaGaufre } from "@/components/common/la-gaufre";
 import styles from "./AppLayout.module.css";
 import type { MainLayoutProps } from "@gouvfr-lasuite/ui-components";
 import type { PropsWithChildren } from "react";
@@ -63,10 +59,7 @@ export function AppLayout({
                 Mode support · Changer de commune
               </Link>
             )}
-            <LaGaufreV2
-              apiUrl={`https://operateurs.suite.anct.gouv.fr/api/v1.0/lagaufre/services/?operator=${process.env.NEXT_PUBLIC_OPERATOR_ID}`}
-              widgetPath="https://static.suite.anct.gouv.fr/widgets/lagaufre.js"
-            />
+            <LaGaufre />
             {user && (
               <UserMenu
                 logout={handleLogout}
