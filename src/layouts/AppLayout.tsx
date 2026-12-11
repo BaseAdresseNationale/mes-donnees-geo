@@ -1,8 +1,5 @@
-import {
-  LaGaufreV2,
-  MainLayout,
-  UserMenu,
-} from "@gouvfr-lasuite/ui-components";
+import { Badge, MainLayout, UserMenu } from "@gouvfr-lasuite/ui-components";
+import { LaGaufre } from "@/components/common/la-gaufre";
 import styles from "./AppLayout.module.css";
 import type { MainLayoutProps } from "@gouvfr-lasuite/ui-components";
 import type { PropsWithChildren } from "react";
@@ -17,12 +14,16 @@ export type AppLayoutProps = {
   };
   // Affiche le bandeau « Mode support » (équipe support connectée en super admin).
   supportMode?: boolean;
+  // Masque le bouton burger du header (affiché en dessous de 1024px) pour les
+  // pages sans panneau de gauche.
+  hideMenuToggle?: boolean;
 } & PropsWithChildren<MainLayoutProps>;
 
 export function AppLayout({
   children,
   user,
   supportMode,
+  hideMenuToggle,
   ...props
 }: AppLayoutProps) {
   const handleLogout = useCallback(() => {
@@ -36,44 +37,44 @@ export function AppLayout({
   }, []);
 
   return (
-    <MainLayout
-      enableResize
-      icon={
-        <span className="headerLogo">
-          <Image
-            src={`/images/logo.svg`}
-            alt="Logo Mes Adresses"
-            width={32}
-            height={32}
-          />
-          <b>Mes Adresses</b>
-        </span>
-      }
-      rightHeaderContent={
-        <div className={styles.rightHeaderContent}>
-          {supportMode && (
-            <Link href="/admin" className={styles.supportBadge}>
-              Mode support · Changer de commune
-            </Link>
-          )}
-          <LaGaufreV2
-            apiUrl={`https://operateurs.suite.anct.gouv.fr/api/v1.0/lagaufre/services/?operator=${process.env.NEXT_PUBLIC_OPERATOR_ID}`}
-            widgetPath="https://static.suite.anct.gouv.fr/widgets/lagaufre.js"
-          />
-          {user && (
-            <UserMenu
-              logout={handleLogout}
-              user={{
-                email: user.email,
-                full_name: user.fullName,
-              }}
+    <div className={hideMenuToggle ? styles.hideMenuToggle : styles.layout}>
+      <MainLayout
+        enableResize
+        icon={
+          <span className="headerLogo">
+            <Image
+              src={`/images/logo.svg`}
+              alt="Logo Mes Adresses"
+              width={32}
+              height={32}
             />
-          )}
-        </div>
-      }
-      {...props}
-    >
-      {children}
-    </MainLayout>
+            <b>Mes Adresses</b>
+            <Badge>BETA</Badge>
+          </span>
+        }
+        rightHeaderContent={
+          <div className={styles.rightHeaderContent}>
+            {supportMode && (
+              <Link href="/admin" className={styles.supportBadge}>
+                Mode support · Changer de commune
+              </Link>
+            )}
+            <LaGaufre />
+            {user && (
+              <UserMenu
+                logout={handleLogout}
+                user={{
+                  email: user.email,
+                  full_name: user.fullName,
+                }}
+              />
+            )}
+          </div>
+        }
+        {...props}
+      >
+        {children}
+      </MainLayout>
+    </div>
   );
 }

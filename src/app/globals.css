@@ -1,13 +1,16 @@
 :root {
-  --color-bg: #f9f9f9;
-  --color-fg: #161616;
-  --color-muted: #666666;
-  --color-primary: #5e5cc9;
-  --color-primary-hover: #4844a7;
-  --color-border: #dddddd;
-  --color-focus: #4844a7;
-  --spacing-unit: 0.5rem;
-  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, Oxygen, sans-serif;
+  --color-bg: var(--c--contextuals--background--surface--tertiary);
+  --color-fg: var(--c--contextuals--content--semantic--neutral--primary);
+  --color-muted: var(--c--contextuals--content--semantic--neutral--tertiary);
+  --color-primary: var(--c--contextuals--background--semantic--brand--primary);
+  --color-primary-hover: var(
+    --c--contextuals--background--semantic--brand--primary-hover
+  );
+  --color-border: var(--c--contextuals--border--surface--primary);
+  --color-focus: var(
+    --c--contextuals--background--semantic--brand--primary-hover
+  );
+  --font-sans: var(--c--globals--font--families--base);
 }
 
 * {

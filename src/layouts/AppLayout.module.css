@@ -1,3 +1,13 @@
+/* Le wrapper ne doit pas altérer la mise en page de MainLayout. */
+.layout,
+.hideMenuToggle {
+  display: contents;
+}
+
+.hideMenuToggle :global(.c__header__toggle-menu) {
+  display: none;
+}
+
 .rightHeaderContent {
   display: flex;
   gap: 0.5rem;

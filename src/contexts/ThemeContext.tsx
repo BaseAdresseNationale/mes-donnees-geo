@@ -17,7 +17,7 @@ interface ThemeContextType {
 }
 
 const ThemeContext = React.createContext<ThemeContextType>({
-  theme: "default",
+  theme: "anct-light",
   setTheme: () => {},
   isLeftPanelOpen: true,
   setIsLeftPanelOpen: () => {},
@@ -26,7 +26,7 @@ const ThemeContext = React.createContext<ThemeContextType>({
 });
 
 export function ThemeContextProvider({ children }: { children: ReactNode }) {
-  const [theme, setTheme] = useState("default");
+  const [theme, setTheme] = useState("anct-light");
   const [isLeftPanelOpen, setIsLeftPanelOpen] = useState(true);
   const [toolbarChildren, setToolbarChildren] = useState<ReactNode | null>(
     null,
@@ -64,7 +64,7 @@ export function ThemeContextProvider({ children }: { children: ReactNode }) {
     </div>
   ) : (
     <ThemeContext.Provider value={value}>
-      <CunninghamProvider theme={theme}>
+      <CunninghamProvider theme={theme} currentLocale="fr-FR">
         <ToastProvider>{children}</ToastProvider>
       </CunninghamProvider>
     </ThemeContext.Provider>
