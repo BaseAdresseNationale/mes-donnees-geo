@@ -84,7 +84,7 @@ export function LocalPathsOnboardingTour({
   return (
     <OnboardingModal
       isOpen={isOpen}
-      appName="Mes Adresses"
+      appName={process.env.NEXT_PUBLIC_APP_NAME}
       mainTitle="Bienvenue dans le module Voies locales"
       steps={steps}
       onSkip={dismiss}
