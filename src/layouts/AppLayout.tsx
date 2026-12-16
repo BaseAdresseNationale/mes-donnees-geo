@@ -48,7 +48,7 @@ export function AppLayout({
               width={32}
               height={32}
             />
-            <b>Mes Adresses</b>
+            <b>{process.env.NEXT_PUBLIC_APP_NAME}</b>
             <Badge>BETA</Badge>
           </span>
         }

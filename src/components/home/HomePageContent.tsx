@@ -28,9 +28,9 @@ export function HomePageContent() {
                 height={64}
               />
             }
-            title="Vos données territoriales"
+            title="Voies locales"
             banner={`/images/banner.png`}
-            subtitle="Gérer vos voies communales et chemins ruraux en toute simplicité"
+            subtitle="Testez la nouvelle application de gestion de vos voies communales et chemins ruraux en toute simplicité"
             mainButton={
               <form action="/auth/login" method="post">
                 <ProConnectButton />

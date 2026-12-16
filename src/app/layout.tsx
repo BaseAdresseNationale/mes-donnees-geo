@@ -13,8 +13,8 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: {
-    default: "Mes Adresses",
-    template: "%s · Mes Adresses",
+    default: process.env.NEXT_PUBLIC_APP_NAME || "Mes Adresses",
+    template: `%s · ${process.env.NEXT_PUBLIC_APP_NAME || "Mes Adresses"}`,
   },
   description:
     "Outil cartographique pour les communes françaises : édition modulaire des adresses, contours, chemins ruraux, etc.",
