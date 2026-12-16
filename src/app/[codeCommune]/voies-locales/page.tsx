@@ -1,24 +1,29 @@
-import { requireSession } from "@/lib/auth/session";
+import { requireCommuneAccess } from "@/lib/auth/commune-access";
 import { LocalPathList } from "@/components/voies-locales/list/LocalPathsList";
 import { LocalPathsOnboardingTour } from "@/components/voies-locales/list/LocalPathsOnboardingTour";
 import { getLocalPaths } from "@/plugins/voies-locales";
 import { getPublicationOverview } from "@/lib/db/publications";
 
-export default async function LocalPathsListPage() {
-  const session = await requireSession();
+export default async function LocalPathsListPage({
+  params,
+}: {
+  params: Promise<{ codeCommune: string }>;
+}) {
+  const { codeCommune } = await params;
+  await requireCommuneAccess(codeCommune, "voies-locales");
   const [localPaths, publication] = await Promise.all([
-    getLocalPaths(session.communeInsee),
-    getPublicationOverview(session.communeInsee),
+    getLocalPaths(codeCommune),
+    getPublicationOverview(codeCommune),
   ]);
 
   return (
     <>
       <LocalPathsOnboardingTour
-        codeCommune={session.communeInsee}
+        codeCommune={codeCommune}
         hasLocalPaths={localPaths.length > 0}
       />
       <LocalPathList
-        codeCommune={session.communeInsee}
+        codeCommune={codeCommune}
         localPaths={localPaths}
         publication={publication}
       />

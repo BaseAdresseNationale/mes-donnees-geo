@@ -1,12 +1,17 @@
 import { createClient, createConfig } from "./generated/client";
+import { communeApiUrl } from "@/lib/http/commune-api";
 
 // Client utilisé dans les composants "use client" : il passe par le proxy Next
-// (/api/adresses/bal/{balId}/...), qui vérifie la session et ajoute le token
-// de la BAL côté serveur. Aucun token ne transite donc par le navigateur.
-export function createBalClient(balId: string) {
+// (/api/communes/{code}/adresses/bal/{balId}/...), qui vérifie les droits sur
+// la commune et ajoute l'authentification côté serveur. Rien de sensible ne
+// transite donc par le navigateur.
+export function createBalClient(codeCommune: string, balId: string) {
   return createClient(
     createConfig({
-      baseUrl: `/api/adresses/bal/${encodeURIComponent(balId)}`,
+      baseUrl: communeApiUrl(
+        codeCommune,
+        `adresses/bal/${encodeURIComponent(balId)}`,
+      ),
     }),
   );
 }

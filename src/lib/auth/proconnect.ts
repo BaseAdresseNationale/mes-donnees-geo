@@ -18,7 +18,8 @@ export function proConnectSettings(): ProConnectSettings {
   const postLogoutRedirectUri =
     process.env.PROCONNECT_POST_LOGOUT_REDIRECT_URI ?? "";
   const scopes =
-    process.env.PROCONNECT_SCOPES ?? "openid given_name usual_name email siret";
+    process.env.PROCONNECT_SCOPES ??
+    "openid given_name usual_name email siret idp_id";
   if (!issuer || !clientId || !clientSecret || !redirectUri) {
     throw new Error(
       "Configuration ProConnect incomplète (PROCONNECT_ISSUER, PROCONNECT_CLIENT_ID, PROCONNECT_CLIENT_SECRET, PROCONNECT_REDIRECT_URI requis).",

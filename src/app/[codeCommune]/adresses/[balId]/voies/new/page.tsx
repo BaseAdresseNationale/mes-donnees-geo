@@ -8,7 +8,7 @@ export default async function VoieNewPage({
 }) {
   const { codeCommune, balId } = await params;
   // Contrôle d'accès à la BAL (déjà fait par le layout, mis en cache)
-  await requireBalClient(balId);
+  await requireBalClient(codeCommune, balId);
 
   return (
     <VoieForm

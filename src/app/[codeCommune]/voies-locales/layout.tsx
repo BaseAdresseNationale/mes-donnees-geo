@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
-import { requireSession } from "@/lib/auth/session";
-import { getEnabledPlugins } from "@/plugins/registry";
+import { requireCommuneAccess } from "@/lib/auth/commune-access";
+import { getAccessiblePlugins } from "@/plugins/registry";
 import { PluginNotFound } from "@/components/plugin-workspace/PluginNotFound";
 import { getCommuneFlag } from "@/lib/api/blason-commune";
 import { PluginLayout } from "@/layouts/PluginLayout";
@@ -13,24 +13,27 @@ const PLUGIN_ID = "voies-locales";
 
 export default async function VoiesLocalesLayout({
   children,
+  params,
 }: {
   children: ReactNode;
+  params: Promise<{ codeCommune: string }>;
 }) {
-  const session = await requireSession();
-
-  const enabledPlugins = await getEnabledPlugins(session.communeInsee);
+  const { codeCommune } = await params;
+  const session = await requireCommuneAccess(codeCommune);
+  // Plugins activés sur la commune et autorisés par l'Espace Opérateur
+  const enabledPlugins = await getAccessiblePlugins(session, codeCommune);
   const currentPlugin = enabledPlugins.find((p) => p.id === PLUGIN_ID);
   const firstEnabledPlugin = enabledPlugins[0];
 
   if (!currentPlugin) {
     if (firstEnabledPlugin) {
-      redirect(`/${session.communeInsee}/${firstEnabledPlugin.id}`);
+      redirect(`/${codeCommune}/${firstEnabledPlugin.id}`);
     } else {
       return <PluginNotFound />;
     }
   }
 
-  const communeFlagUrl = await getCommuneFlag(session.communeInsee);
+  const communeFlagUrl = await getCommuneFlag(codeCommune);
 
   return (
     <PluginLayout

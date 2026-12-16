@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { requireSession } from "@/lib/auth/session";
+import { requireCommuneAccess } from "@/lib/auth/commune-access";
 import { getLocalPathById, getLocalPaths } from "@/lib/db/voies-locales";
 import { LocalPathForm } from "@/components/voies-locales/form/LocalPathForm";
 
@@ -11,19 +11,19 @@ export default async function LocalPathDetailPage({
 }: {
   params: Promise<{ codeCommune: string; pathId: string }>;
 }) {
-  const { pathId } = await params;
+  const { codeCommune, pathId } = await params;
+  await requireCommuneAccess(codeCommune, "voies-locales");
   if (!UUID_RE.test(pathId)) notFound();
 
-  const session = await requireSession();
-  const localPath = await getLocalPathById(session.communeInsee, pathId);
+  const localPath = await getLocalPathById(codeCommune, pathId);
   if (!localPath) notFound();
 
-  const allPaths = await getLocalPaths(session.communeInsee);
+  const allPaths = await getLocalPaths(codeCommune);
   const otherPaths = allPaths.filter((p) => p.id !== localPath.id);
 
   return (
     <LocalPathForm
-      codeCommune={session.communeInsee}
+      codeCommune={codeCommune}
       initial={localPath}
       otherPaths={otherPaths}
     />

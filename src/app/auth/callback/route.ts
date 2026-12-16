@@ -6,7 +6,14 @@ import {
   readOidcTransient,
 } from "@/lib/auth/oidc-transient";
 import { setSession, type SessionUser } from "@/lib/auth/session";
+import { setAccessDenied } from "@/lib/auth/access-denied";
+import { homePath } from "@/lib/auth/commune-access";
 import { isSuperAdminEmail } from "@/lib/auth/super-admin";
+import {
+  resolveAccess,
+  type PluginEntitlements,
+} from "@/lib/espace-operateur/access";
+import { fetchAllEntitlements } from "@/lib/espace-operateur/entitlements";
 import { NotACommuneError, resolveCommuneFromSiret } from "@/lib/geo/commune";
 import { resolveAppUrl } from "@/lib/http/request-url";
 
@@ -18,6 +25,8 @@ interface ProConnectUserInfo {
   family_name?: string;
   siret?: string;
   belonging_population?: string;
+  /** Fournisseur d'identité, permet à l'EO de valider le SIRET. */
+  idp_id?: string;
 }
 
 function errorRedirect(
@@ -91,8 +100,8 @@ export async function GET(request: Request): Promise<Response> {
     );
   }
 
-  // L'équipe support n'appartient pas à une commune : pas de résolution SIRET,
-  // elle choisit sa commune ensuite sur /admin.
+  // L'équipe support n'appartient pas à une commune : pas d'appel à l'Espace
+  // Opérateur ni de résolution SIRET, elle choisit sa commune sur /admin.
   if (isSuperAdminEmail(userinfo.email)) {
     console.info(
       `[auth] connexion super admin ${userinfo.email} (sub ${userinfo.sub}, siret ${userinfo.siret ?? "aucun"})`,
@@ -102,9 +111,9 @@ export async function GET(request: Request): Promise<Response> {
       email: userinfo.email ?? "",
       givenName: userinfo.given_name ?? "",
       familyName: userinfo.usual_name ?? userinfo.family_name ?? "",
-      communeSiret: "",
-      communeInsee: "",
-      communeName: "",
+      siret: userinfo.siret ?? "",
+      communes: {},
+      entitlementsCheckedAt: Date.now(),
       scopes: [],
       idToken: tokens.id_token,
       superAdmin: true,
@@ -120,26 +129,67 @@ export async function GET(request: Request): Promise<Response> {
     return errorRedirect(request, "missing_siret");
   }
 
-  let commune;
+  if (!userinfo.email) {
+    await clearOidcTransient();
+    return errorRedirect(request, "missing_email");
+  }
+
+  // Droits par plugin auprès de l'Espace Opérateur
+  let entitlements: PluginEntitlements;
   try {
-    commune = await resolveCommuneFromSiret(userinfo.siret);
+    entitlements = await fetchAllEntitlements({
+      siret: userinfo.siret,
+      email: userinfo.email,
+      idpId: userinfo.idp_id,
+    });
   } catch (err) {
     await clearOidcTransient();
-    if (err instanceof NotACommuneError) {
-      return errorRedirect(request, "not_a_commune", err.message);
+    console.error("Échec de l'appel à l'Espace Opérateur:", err);
+    return errorRedirect(request, "entitlements_failed");
+  }
+
+  // Voies locales : pas encore de service dans l'Espace Opérateur, le droit
+  // vient du SIRET. Une organisation qui n'est pas une mairie n'a pas ce
+  // plugin, mais peut avoir adresses.
+  let organizationCommune: string | null = null;
+  try {
+    organizationCommune = (await resolveCommuneFromSiret(userinfo.siret))
+      .codeInsee;
+  } catch (err) {
+    if (!(err instanceof NotACommuneError)) {
+      await clearOidcTransient();
+      const msg = err instanceof Error ? err.message : "erreur inconnue";
+      return errorRedirect(request, "siret_resolution_failed", msg);
     }
-    const msg = err instanceof Error ? err.message : "erreur inconnue";
-    return errorRedirect(request, "siret_resolution_failed", msg);
+  }
+
+  const access = resolveAccess(entitlements, organizationCommune);
+  if (access.status === "invalid-organization") {
+    await clearOidcTransient();
+    return errorRedirect(request, "invalid_organization");
+  }
+  if (access.status === "no-commune") {
+    await clearOidcTransient();
+    const organization = Object.values(entitlements).find(
+      (r) => r.organization,
+    )?.organization;
+    await setAccessDenied(
+      organization?.name ?? null,
+      access.potentialOperators,
+    );
+    return NextResponse.redirect(resolveAppUrl(request, "/acces-refuse"), {
+      status: 303,
+    });
   }
 
   const session: SessionUser = {
     sub: userinfo.sub,
-    email: userinfo.email ?? "",
+    email: userinfo.email,
     givenName: userinfo.given_name ?? "",
     familyName: userinfo.usual_name ?? userinfo.family_name ?? "",
-    communeSiret: commune.siret,
-    communeInsee: commune.codeInsee,
-    communeName: commune.nom,
+    siret: userinfo.siret,
+    communes: access.communes,
+    entitlementsCheckedAt: Date.now(),
     scopes: [],
     idToken: tokens.id_token,
   };
@@ -147,10 +197,8 @@ export async function GET(request: Request): Promise<Response> {
   await setSession(session);
   await clearOidcTransient();
 
-  return NextResponse.redirect(
-    resolveAppUrl(request, `/${commune.codeInsee}`),
-    {
-      status: 303,
-    },
-  );
+  // Une seule commune : directement sur elle, sinon choix de la commune
+  return NextResponse.redirect(resolveAppUrl(request, homePath(session)), {
+    status: 303,
+  });
 }

@@ -4,6 +4,7 @@ import { useCallback, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useModals } from "@gouvfr-lasuite/ui-components";
 import { createBalClient } from "@/lib/api-bal/browser-client";
+import { useCommune } from "@/contexts/CommuneContext";
 import {
   deleteNumero,
   deleteToponyme,
@@ -37,6 +38,7 @@ const CONFIRMATION: Record<
 // enregistre l'événement correspondant ; la liste et la carte sont rechargées.
 export function useDeleteItem(balId: string, kind: DeleteKind) {
   const router = useRouter();
+  const { codeInsee: codeCommune } = useCommune();
   // Recharge la carte et le compteur des modifications à publier
   const notifyBalChanged = useBalChanged();
   const modals = useModals();
@@ -52,7 +54,7 @@ export function useDeleteItem(balId: string, kind: DeleteKind) {
 
       setError(null);
       setDeletingId(id);
-      const client = createBalClient(balId);
+      const client = createBalClient(codeCommune, balId);
       const { response } =
         kind === "voie"
           ? await deleteVoie({ client, path: { voieId: id } })
@@ -73,7 +75,7 @@ export function useDeleteItem(balId: string, kind: DeleteKind) {
       notifyBalChanged();
       router.refresh();
     },
-    [balId, kind, modals, notifyBalChanged, router],
+    [balId, codeCommune, kind, modals, notifyBalChanged, router],
   );
 
   return { remove, deletingId, error };

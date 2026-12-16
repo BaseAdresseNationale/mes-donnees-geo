@@ -36,8 +36,8 @@ export default async function NumeroEditPage({
   const { codeCommune, balId, numeroId } = await params;
 
   const [numero, { data: toponymes }] = await Promise.all([
-    requireBalNumero(balId, numeroId),
-    requireBalClient(balId).then((client) =>
+    requireBalNumero(codeCommune, balId, numeroId),
+    requireBalClient(codeCommune, balId).then((client) =>
       findBaseLocaleToponymes({
         client,
         path: { baseLocaleId: balId },

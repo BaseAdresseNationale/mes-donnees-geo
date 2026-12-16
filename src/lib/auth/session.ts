@@ -1,5 +1,6 @@
 import { cookies } from "next/headers";
 import { createHmac, timingSafeEqual } from "node:crypto";
+import type { CommunePlugins } from "@/lib/espace-operateur/access";
 import { isSuperAdminEmail } from "./super-admin";
 
 const COOKIE_NAME = "mdg_session";
@@ -11,13 +12,16 @@ export interface SessionUser {
   email: string;
   givenName: string;
   familyName: string;
-  communeSiret: string;
-  communeInsee: string;
-  communeName: string;
+  /** SIRET de l'organisation ProConnect. */
+  siret: string;
+  /** Communes autorisées par l'Espace Opérateur → plugins autorisés. */
+  communes: CommunePlugins;
+  /** Date (ms) du dernier appel à l'Espace Opérateur. */
+  entitlementsCheckedAt: number;
   scopes: string[];
   idToken?: string;
-  // Équipe support : peut choisir la commune sur laquelle elle travaille
-  // (communeInsee vide tant qu'aucune commune n'est choisie).
+  // Équipe support : choisit librement la commune sur laquelle elle travaille
+  // (communes vide tant qu'aucune commune n'est choisie, sur /admin).
   superAdmin?: boolean;
 }
 
@@ -50,9 +54,12 @@ function decode(token: string): SessionUser | null {
   const b = Buffer.from(expected);
   if (a.length !== b.length || !timingSafeEqual(a, b)) return null;
   try {
-    return JSON.parse(
+    const user = JSON.parse(
       Buffer.from(payload, "base64url").toString("utf8"),
     ) as SessionUser;
+    // Cookie d'un format antérieur (sans droits Espace Opérateur) : reconnexion
+    if (!user.communes || typeof user.communes !== "object") return null;
+    return user;
   } catch {
     return null;
   }

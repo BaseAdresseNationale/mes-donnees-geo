@@ -13,9 +13,9 @@ export default async function BalLayout({
   children: ReactNode;
   params: Promise<{ codeCommune: string; balId: string }>;
 }) {
-  const { balId } = await params;
+  const { codeCommune, balId } = await params;
   // Validation de l'id et contrôle d'accès, une fois pour tous les onglets
-  await requireBalClient(balId);
+  await requireBalClient(codeCommune, balId);
 
   return (
     <NavigationProvider>

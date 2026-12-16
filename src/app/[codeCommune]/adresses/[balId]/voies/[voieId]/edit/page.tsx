@@ -8,7 +8,7 @@ export default async function VoieEditPage({
   params: Promise<{ codeCommune: string; balId: string; voieId: string }>;
 }) {
   const { codeCommune, balId, voieId } = await params;
-  const voie = await requireBalVoie(balId, voieId);
+  const voie = await requireBalVoie(codeCommune, balId, voieId);
 
   return (
     <>

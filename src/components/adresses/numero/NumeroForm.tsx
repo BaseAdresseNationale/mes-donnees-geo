@@ -76,7 +76,7 @@ export function NumeroForm({
   voieHref: string;
 }) {
   const isEdit = numero !== undefined;
-  const { contour: communeContour } = useCommune();
+  const { codeInsee: codeCommune, contour: communeContour } = useCommune();
   const router = useRouter();
   // Recharge la carte et le compteur des modifications à publier
   const notifyBalChanged = useBalChanged();
@@ -180,7 +180,7 @@ export function NumeroForm({
     };
 
     startTransition(async () => {
-      const client = createBalClient(balId);
+      const client = createBalClient(codeCommune, balId);
       const { error, response } = isEdit
         ? await updateNumero({ client, path: { numeroId: numero.id }, body })
         : await createNumero({ client, path: { voieId }, body });

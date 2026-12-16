@@ -1,5 +1,7 @@
 "use client";
 
+import { useCommune } from "@/contexts/CommuneContext";
+import { communeApiUrl } from "@/lib/http/commune-api";
 import { useEffect, useMemo, useState } from "react";
 import type { Feature, FeatureCollection, LineString, Point } from "geojson";
 import { Layer, Source } from "react-map-gl/maplibre";
@@ -24,6 +26,7 @@ const EMPTY: FeatureCollection<LineString, TronconProperties> = {
 
 // Tronçons du flux WFS BD TOPO : l'entrée exacte du matching avec le cadastre.
 export function BdTopoTronconsMap() {
+  const { codeInsee: codeCommune } = useCommune();
   const [data, setData] = useState(EMPTY);
 
   useEffect(() => {
@@ -31,9 +34,12 @@ export function BdTopoTronconsMap() {
 
     async function load() {
       try {
-        const response = await fetch("/api/bd-topo/troncons", {
-          signal: controller.signal,
-        });
+        const response = await fetch(
+          communeApiUrl(codeCommune, "bd-topo/troncons"),
+          {
+            signal: controller.signal,
+          },
+        );
         if (!response.ok) {
           throw new Error(
             `Requête tronçons BD TOPO échouée (${response.status})`,
@@ -52,7 +58,7 @@ export function BdTopoTronconsMap() {
 
     void load();
     return () => controller.abort();
-  }, []);
+  }, [codeCommune]);
 
   const endpoints = useMemo<FeatureCollection<Point, TronconProperties>>(
     () => ({
