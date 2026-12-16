@@ -7,6 +7,10 @@
   display: inline-flex;
 }
 
+.buttonDisabled {
+  cursor: not-allowed;
+}
+
 .badge {
   position: absolute;
   top: -8px;
@@ -180,12 +184,6 @@
 
 .fieldAfter {
   color: #1f8d49;
-}
-
-.empty {
-  margin: 0;
-  font-size: 0.875rem;
-  color: var(--color-muted, #555);
 }
 
 .footer {

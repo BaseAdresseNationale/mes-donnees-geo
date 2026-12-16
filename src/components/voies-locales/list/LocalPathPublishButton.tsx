@@ -3,6 +3,7 @@
 import {
   Button,
   Icon,
+  Tooltip,
   useToastProvider,
   VariantType,
 } from "@gouvfr-lasuite/ui-components";
@@ -28,6 +29,9 @@ const GROUPS: { kind: PublicationChangeKind; label: string }[] = [
   { kind: "deleted", label: "Supprimées" },
 ];
 
+const NO_CHANGES_HINT =
+  "Aucun changement à publier. Seules les voies qualifiées sont publiables.";
+
 export function LocalPathPublishButton({
   changes,
   onHighlight,
@@ -38,10 +42,13 @@ export function LocalPathPublishButton({
   const router = useRouter();
   const { toast } = useToastProvider();
   const wrapperRef = useRef<HTMLDivElement>(null);
-  const [isOpen, setIsOpen] = useState(false);
+  const [isOpenState, setIsOpen] = useState(false);
   // Tout est coché par défaut : on mémorise les exclusions pour que les nouveaux changements le soient aussi.
   const [excluded, setExcluded] = useState<Set<string>>(new Set());
   const [pending, setPending] = useState(false);
+  const hasChanges = changes.length > 0;
+  // Le panneau se referme de lui-même si les changements disparaissent (ex. rafraîchissement après publication).
+  const isOpen = isOpenState && hasChanges;
 
   const selectedIds = useMemo(
     () => changes.filter((c) => !excluded.has(c.id)).map((c) => c.id),
@@ -120,21 +127,36 @@ export function LocalPathPublishButton({
     }
   }
 
+  // `aria-disabled` plutôt que `disabled` : le bouton reste focusable/survolable pour afficher l'infobulle.
+  const button = (
+    <Button
+      color="brand"
+      size="small"
+      icon={<Icon name={isOpen ? "arrow_drop_up" : "arrow_drop_down"} />}
+      iconPosition="right"
+      className={hasChanges ? undefined : styles.buttonDisabled}
+      aria-label="Publier les voies sur data.gouv.fr"
+      aria-haspopup="dialog"
+      aria-expanded={isOpen}
+      aria-disabled={!hasChanges}
+      onClick={() => {
+        if (hasChanges) setIsOpen((open) => !open);
+      }}
+    >
+      Publier
+    </Button>
+  );
+
   return (
     <div className={styles.wrapper} ref={wrapperRef}>
       <span className={styles.buttonWrapper}>
-        <Button
-          color="brand"
-          size="small"
-          icon={<Icon name={isOpen ? "arrow_drop_up" : "arrow_drop_down"} />}
-          iconPosition="right"
-          aria-label="Publier les voies sur data.gouv.fr"
-          aria-haspopup="dialog"
-          aria-expanded={isOpen}
-          onClick={() => setIsOpen((open) => !open)}
-        >
-          Publier
-        </Button>
+        {hasChanges ? (
+          button
+        ) : (
+          <Tooltip content={NO_CHANGES_HINT} placement="bottom">
+            {button}
+          </Tooltip>
+        )}
         {selectedIds.length > 0 && (
           <span
             className={styles.badge}
@@ -151,105 +173,98 @@ export function LocalPathPublishButton({
           role="dialog"
           aria-label="Changements à publier"
         >
-          {changes.length === 0 ? (
-            <p className={styles.empty}>
-              Aucun changement à publier. Seules les voies qualifiées sont
-              publiables.
-            </p>
-          ) : (
-            <div className={styles.groups}>
-              {GROUPS.map(({ kind, label }) => {
-                const items = changes.filter((c) => c.kind === kind);
-                if (items.length === 0) return null;
-                const ids = items.map((c) => c.id);
-                const allChecked = ids.every((id) => !excluded.has(id));
-                return (
-                  <section key={kind} className={styles.group}>
-                    <label className={`${styles.groupHeader} ${styles[kind]}`}>
-                      <input
-                        type="checkbox"
-                        checked={allChecked}
-                        onChange={(e) => toggle(ids, e.target.checked)}
-                      />
-                      {label} ({items.length})
-                    </label>
-                    <ul className={styles.items}>
-                      {items.map((change) => (
-                        <li
-                          key={change.id}
-                          className={styles.item}
-                          onMouseEnter={() =>
-                            onHighlight({ id: change.id, fit: false })
-                          }
-                          onMouseLeave={() => onHighlight(null)}
-                        >
-                          <div className={styles.itemRow}>
-                            <label className={styles.itemLabel}>
-                              <input
-                                type="checkbox"
-                                checked={!excluded.has(change.id)}
-                                onChange={(e) =>
-                                  toggle([change.id], e.target.checked)
-                                }
-                              />
-                              <span className={styles.itemTitle}>
-                                {change.nom?.trim() || "Chemin sans nom"}
-                                <span className={styles.itemNumero}>
-                                  {" "}
-                                  n°{change.numero}
-                                </span>
-                              </span>
-                            </label>
-                            <span className={styles.itemClassement}>
-                              {CLASSEMENT_LABELS[change.classement]}
-                            </span>
-                            <button
-                              type="button"
-                              className={styles.locate}
-                              aria-label="Centrer la carte sur cette voie"
-                              onClick={() =>
-                                onHighlight({ id: change.id, fit: true })
+          <div className={styles.groups}>
+            {GROUPS.map(({ kind, label }) => {
+              const items = changes.filter((c) => c.kind === kind);
+              if (items.length === 0) return null;
+              const ids = items.map((c) => c.id);
+              const allChecked = ids.every((id) => !excluded.has(id));
+              return (
+                <section key={kind} className={styles.group}>
+                  <label className={`${styles.groupHeader} ${styles[kind]}`}>
+                    <input
+                      type="checkbox"
+                      checked={allChecked}
+                      onChange={(e) => toggle(ids, e.target.checked)}
+                    />
+                    {label} ({items.length})
+                  </label>
+                  <ul className={styles.items}>
+                    {items.map((change) => (
+                      <li
+                        key={change.id}
+                        className={styles.item}
+                        onMouseEnter={() =>
+                          onHighlight({ id: change.id, fit: false })
+                        }
+                        onMouseLeave={() => onHighlight(null)}
+                      >
+                        <div className={styles.itemRow}>
+                          <label className={styles.itemLabel}>
+                            <input
+                              type="checkbox"
+                              checked={!excluded.has(change.id)}
+                              onChange={(e) =>
+                                toggle([change.id], e.target.checked)
                               }
-                            >
-                              <span
-                                className="material-icons"
-                                aria-hidden="true"
-                              >
-                                my_location
+                            />
+                            <span className={styles.itemTitle}>
+                              {change.nom?.trim() || "Chemin sans nom"}
+                              <span className={styles.itemNumero}>
+                                {" "}
+                                n°{change.numero}
                               </span>
-                            </button>
-                          </div>
-                          {change.fields.length > 0 && (
-                            <details className={styles.details}>
-                              <summary>
-                                {change.fields.length} champ(s) concerné(s)
-                              </summary>
-                              <ul className={styles.fields}>
-                                {change.fields.map((field) => (
-                                  <li key={field.label}>
-                                    <span className={styles.fieldLabel}>
-                                      {field.label}
-                                    </span>
-                                    <span className={styles.fieldBefore}>
-                                      {field.before ?? "—"}
-                                    </span>
-                                    <span aria-hidden="true"> → </span>
-                                    <span className={styles.fieldAfter}>
-                                      {field.after ?? "—"}
-                                    </span>
-                                  </li>
-                                ))}
-                              </ul>
-                            </details>
-                          )}
-                        </li>
-                      ))}
-                    </ul>
-                  </section>
-                );
-              })}
-            </div>
-          )}
+                            </span>
+                          </label>
+                          <span className={styles.itemClassement}>
+                            {CLASSEMENT_LABELS[change.classement]}
+                          </span>
+                          <button
+                            type="button"
+                            className={styles.locate}
+                            aria-label="Centrer la carte sur cette voie"
+                            onClick={() =>
+                              onHighlight({ id: change.id, fit: true })
+                            }
+                          >
+                            <span
+                              className="material-icons"
+                              aria-hidden="true"
+                            >
+                              my_location
+                            </span>
+                          </button>
+                        </div>
+                        {change.fields.length > 0 && (
+                          <details className={styles.details}>
+                            <summary>
+                              {change.fields.length} champ(s) concerné(s)
+                            </summary>
+                            <ul className={styles.fields}>
+                              {change.fields.map((field) => (
+                                <li key={field.label}>
+                                  <span className={styles.fieldLabel}>
+                                    {field.label}
+                                  </span>
+                                  <span className={styles.fieldBefore}>
+                                    {field.before ?? "—"}
+                                  </span>
+                                  <span aria-hidden="true"> → </span>
+                                  <span className={styles.fieldAfter}>
+                                    {field.after ?? "—"}
+                                  </span>
+                                </li>
+                              ))}
+                            </ul>
+                          </details>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              );
+            })}
+          </div>
 
           <div className={styles.footer}>
             <Button
