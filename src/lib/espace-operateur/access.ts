@@ -1,11 +1,17 @@
 // Réponse de GET /api/v1.0/entitlements/ de l'Espace Opérateur (La Suite
 // territoriale). Seuls les champs utilisés par mes-donnees-geo sont typés.
 
+/** Plugins dont les droits par commune sont calculés à la connexion. */
+export const ACCESS_PLUGINS = ["adresses", "voies-locales"] as const;
+export type AccessPluginId = (typeof ACCESS_PLUGINS)[number];
+
 /**
- * Plugins soumis à un service de l'Espace Opérateur (un service_id chacun).
- * Les autres plugins ne sont pas accessibles tant qu'ils n'en ont pas.
+ * Plugins qui ont un service dans l'Espace Opérateur (un service_id chacun).
+ * voies-locales n'en a pas encore : ses droits viennent du SIRET ProConnect.
  */
-export const ESPACE_OPERATEUR_PLUGINS = ["adresses", "voies-locales"] as const;
+export const ESPACE_OPERATEUR_PLUGINS = [
+  "adresses",
+] as const satisfies readonly AccessPluginId[];
 export type EspaceOperateurPluginId = (typeof ESPACE_OPERATEUR_PLUGINS)[number];
 
 /** Canal qui donne le droit d'éditer la BAL d'une commune dans Mes Adresses. */
@@ -50,7 +56,7 @@ export type PluginEntitlements = Partial<
 >;
 
 /** Code INSEE → plugins autorisés sur cette commune. */
-export type CommunePlugins = Record<string, EspaceOperateurPluginId[]>;
+export type CommunePlugins = Record<string, AccessPluginId[]>;
 
 export type EspaceOperateurAccess =
   | { status: "granted"; communes: CommunePlugins }
@@ -70,20 +76,6 @@ export function resolveAdressesCommunes(
     .map(([codeCommune]) => codeCommune);
 }
 
-/**
- * Voies locales : la commune de l'organisation ProConnect, si le service est
- * activé pour elle (can_access). Son code INSEE ne figure pas dans la réponse
- * de l'EO : il est résolu à part depuis le SIRET.
- */
-export function resolveVoiesLocalesCommunes(
-  response: EntitlementsResponse,
-  organizationCommune: string | null,
-): string[] {
-  return response.entitlements.can_access && organizationCommune
-    ? [organizationCommune]
-    : [];
-}
-
 function mergePotentialOperators(
   responses: EntitlementsResponse[],
 ): PotentialOperator[] {
@@ -95,6 +87,10 @@ function mergePotentialOperators(
   return [...byKey.values()];
 }
 
+/**
+ * @param organizationCommune code INSEE de la mairie du SIRET ProConnect, null
+ * si l'organisation n'est pas une commune. Donne accès à voies-locales.
+ */
 export function resolveAccess(
   entitlements: PluginEntitlements,
   organizationCommune: string | null,
@@ -105,20 +101,15 @@ export function resolveAccess(
   //   return { status: "invalid-organization" };
   // }
 
-  const pluginCommunes: Record<EspaceOperateurPluginId, string[]> = {
+  const pluginCommunes: Record<AccessPluginId, string[]> = {
     adresses: entitlements.adresses
       ? resolveAdressesCommunes(entitlements.adresses)
       : [],
-    "voies-locales": entitlements["voies-locales"]
-      ? resolveVoiesLocalesCommunes(
-          entitlements["voies-locales"],
-          organizationCommune,
-        )
-      : [],
+    "voies-locales": organizationCommune ? [organizationCommune] : [],
   };
 
   const communes: CommunePlugins = {};
-  for (const pluginId of ESPACE_OPERATEUR_PLUGINS) {
+  for (const pluginId of ACCESS_PLUGINS) {
     for (const code of pluginCommunes[pluginId]) {
       (communes[code] ??= []).push(pluginId);
     }

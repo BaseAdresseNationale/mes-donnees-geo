@@ -13,7 +13,6 @@ const REQUEST_TIMEOUT_MS = 5_000;
 /** Variable d'environnement du service_id de chaque plugin. */
 const SERVICE_ID_ENV: Record<EspaceOperateurPluginId, string> = {
   adresses: "ESPACE_OPERATEUR_SERVICE_ID_ADRESSES",
-  "voies-locales": "ESPACE_OPERATEUR_SERVICE_ID_VOIES_LOCALES",
 };
 
 function getConfig() {
@@ -81,7 +80,7 @@ export async function fetchEntitlements(
   return (await response.json()) as EntitlementsResponse;
 }
 
-/** Droits sur tous les plugins, à appeler à chaque connexion. */
+/** Droits sur tous les plugins qui ont un service, à chaque connexion. */
 export async function fetchAllEntitlements(
   query: EntitlementsQuery,
 ): Promise<PluginEntitlements> {

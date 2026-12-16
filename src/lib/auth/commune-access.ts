@@ -1,6 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 import { NextResponse } from "next/server";
-import type { EspaceOperateurPluginId } from "@/lib/espace-operateur/access";
+import type { AccessPluginId } from "@/lib/espace-operateur/access";
 import { isValidInseeCode } from "@/lib/geo/commune";
 import { getSession, type SessionUser } from "./session";
 
@@ -15,7 +15,7 @@ export interface CommuneRouteParams<T = object> {
 export function hasCommuneAccess(
   session: SessionUser,
   codeCommune: string,
-  pluginId?: EspaceOperateurPluginId,
+  pluginId?: AccessPluginId,
 ): boolean {
   // hasOwn : pas de faux positif sur les propriétés héritées (constructor…)
   if (!Object.hasOwn(session.communes, codeCommune)) return false;
@@ -29,7 +29,7 @@ export function hasCommuneAccess(
  */
 export async function authorizeCommuneRequest(
   codeCommune: string,
-  pluginId?: EspaceOperateurPluginId,
+  pluginId?: AccessPluginId,
 ): Promise<SessionUser | Response> {
   const session = await getSession();
   if (!session) {
@@ -54,7 +54,7 @@ export async function authorizeCommuneRequest(
  */
 export async function requireCommuneAccess(
   codeCommune: string,
-  pluginId?: EspaceOperateurPluginId,
+  pluginId?: AccessPluginId,
 ): Promise<SessionUser> {
   const session = await getSession();
   if (!session) redirect("/");

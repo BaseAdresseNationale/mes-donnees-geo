@@ -14,8 +14,8 @@ export async function getEnabledPlugins(
 }
 
 /**
- * Plugins activés sur la commune et autorisés pour la session par l'Espace
- * Opérateur. Un plugin sans service EO n'est jamais accessible.
+ * Plugins activés sur la commune et autorisés pour la session. Un plugin
+ * absent de ACCESS_PLUGINS n'est jamais accessible.
  */
 export async function getAccessiblePlugins(
   session: SessionUser,

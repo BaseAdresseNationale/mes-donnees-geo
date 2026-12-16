@@ -131,10 +131,10 @@ enums, `nom` ≤ 200 caractères, coordonnées dans WGS84.
 
 ## Authentification
 
-Connexion **ProConnect** (OIDC, `openid-client`), puis calcul des droits auprès de l'**Espace Opérateur** de La Suite territoriale (API `entitlements`, un service par plugin) :
+Connexion **ProConnect** (OIDC, `openid-client`), puis calcul des droits par plugin :
 
-- **adresses** : communes dont `can_admin_communes` contient le canal `channel_mesadresses` ;
-- **voies-locales** : commune de l'organisation ProConnect (SIRET résolu via Sirene) si le service est activé (`can_access`) ;
+- **adresses** : **Espace Opérateur** de La Suite territoriale (API `entitlements`), communes dont `can_admin_communes` contient le canal `channel_mesadresses` ;
+- **voies-locales** : pas encore de service dans l'Espace Opérateur ; commune de l'organisation ProConnect, si son SIRET est celui d'une mairie (Sirene, catégorie juridique 7210) ;
 - refus si l'Espace Opérateur invalide le SIRET (`oidc_valid: false`) ; sans aucune commune, la page `/acces-refuse` propose les opérateurs auprès desquels demander l'accès.
 
 La session (cookie HttpOnly, SameSite=Lax, signé, 8 h) contient les communes autorisées et leurs plugins. Pages sous `/[codeCommune]` et routes sous `/api/communes/[codeCommune]` vérifient la commune de l'URL contre ces droits ; avec plusieurs communes, l'agent choisit sur `/communes`.

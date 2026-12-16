@@ -148,23 +148,18 @@ export async function GET(request: Request): Promise<Response> {
     return errorRedirect(request, "entitlements_failed");
   }
 
-  // Voies locales : droit sur la commune de l'organisation, dont le code
-  // INSEE est résolu depuis le SIRET (absent de la réponse de l'EO)
+  // Voies locales : pas encore de service dans l'Espace Opérateur, le droit
+  // vient du SIRET. Une organisation qui n'est pas une mairie n'a pas ce
+  // plugin, mais peut avoir adresses.
   let organizationCommune: string | null = null;
-  const voiesLocales = entitlements["voies-locales"];
-  if (
-    voiesLocales?.entitlements.can_access &&
-    voiesLocales.organization?.type === "commune"
-  ) {
-    try {
-      organizationCommune = (await resolveCommuneFromSiret(userinfo.siret))
-        .codeInsee;
-    } catch (err) {
-      if (!(err instanceof NotACommuneError)) {
-        await clearOidcTransient();
-        const msg = err instanceof Error ? err.message : "erreur inconnue";
-        return errorRedirect(request, "siret_resolution_failed", msg);
-      }
+  try {
+    organizationCommune = (await resolveCommuneFromSiret(userinfo.siret))
+      .codeInsee;
+  } catch (err) {
+    if (!(err instanceof NotACommuneError)) {
+      await clearOidcTransient();
+      const msg = err instanceof Error ? err.message : "erreur inconnue";
+      return errorRedirect(request, "siret_resolution_failed", msg);
     }
   }
 
