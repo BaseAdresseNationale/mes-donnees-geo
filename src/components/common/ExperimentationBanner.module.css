@@ -1,0 +1,32 @@
+/* Chip compacte, dimensionnée pour le header (52px) ; mêmes tokens « info » que l'Alert du kit. */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.25rem 0.5rem 0.25rem 0.625rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--c--contextuals--content--semantic--info--primary);
+}
+
+.chip > :global(.material-icons) {
+  font-size: 1.125rem;
+}
+
+/* Grand écran : centrée dans le header. En dessous, elle reste en flux à droite
+   pour ne pas chevaucher le logo ou les actions utilisateur. */
+@media (min-width: 1280px) {
+  .chip {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+  }
+}
+
+@media (max-width: 1023px) {
+  .chip {
+    display: none;
+  }
+}

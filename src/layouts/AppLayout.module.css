@@ -8,6 +8,12 @@
   display: none;
 }
 
+/* Référent de positionnement pour centrer la chip « expérimentation » dans le header. */
+.layout :global(.c__header),
+.hideMenuToggle :global(.c__header) {
+  position: relative;
+}
+
 .rightHeaderContent {
   display: flex;
   gap: 0.5rem;

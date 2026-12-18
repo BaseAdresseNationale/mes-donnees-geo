@@ -1,5 +1,4 @@
 import { MatomoAnalytics } from "@/components/analytics/MatomoAnalytics";
-import { BALWidgetProvider } from "@/contexts/BALWidgetContext";
 import { ThemeContextProvider } from "@/contexts/ThemeContext";
 import type { Metadata } from "next";
 import { Suspense, type ReactNode } from "react";
@@ -30,9 +29,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <Suspense fallback={null}>
           <MatomoAnalytics />
         </Suspense>
-        <ThemeContextProvider>
-          <BALWidgetProvider>{children}</BALWidgetProvider>
-        </ThemeContextProvider>
+        <ThemeContextProvider>{children}</ThemeContextProvider>
       </body>
     </html>
   );

@@ -3,8 +3,8 @@
   bottom: 40px;
   right: 40px;
   z-index: 999;
-  width: 60px;
-  height: 60px;
+  width: 0;
+  height: 0;
   border: none;
   transform: translateX(0);
   transition: transform 0.3s ease;

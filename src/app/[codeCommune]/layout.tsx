@@ -14,6 +14,7 @@ import { LocalStorageContextProvider } from "@/contexts/LocalStorageContext";
 import { DrawContextProvider } from "@/contexts/DrawContext";
 
 import "maplibre-gl/dist/maplibre-gl.css";
+import { BALWidgetProvider } from "@/contexts/BALWidgetContext";
 
 export default async function CommuneLayout({
   children,
@@ -45,25 +46,27 @@ export default async function CommuneLayout({
   }));
 
   return (
-    <LocalStorageContextProvider>
-      <CommuneProvider
-        value={{
-          codeInsee: codeCommune,
-          nom: session.communeName,
-          contour,
-          plugins,
-        }}
-      >
-        <MapContextProvider>
-          <DrawContextProvider>
-            <CadastreContextProvider>
-              <PanoramaxContextProvider>
-                <MapRootLayout session={session}>{children}</MapRootLayout>
-              </PanoramaxContextProvider>
-            </CadastreContextProvider>
-          </DrawContextProvider>
-        </MapContextProvider>
-      </CommuneProvider>
-    </LocalStorageContextProvider>
+    <BALWidgetProvider>
+      <LocalStorageContextProvider>
+        <CommuneProvider
+          value={{
+            codeInsee: codeCommune,
+            nom: session.communeName,
+            contour,
+            plugins,
+          }}
+        >
+          <MapContextProvider>
+            <DrawContextProvider>
+              <CadastreContextProvider>
+                <PanoramaxContextProvider>
+                  <MapRootLayout session={session}>{children}</MapRootLayout>
+                </PanoramaxContextProvider>
+              </CadastreContextProvider>
+            </DrawContextProvider>
+          </MapContextProvider>
+        </CommuneProvider>
+      </LocalStorageContextProvider>
+    </BALWidgetProvider>
   );
 }

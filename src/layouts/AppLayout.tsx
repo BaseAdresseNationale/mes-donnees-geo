@@ -1,5 +1,6 @@
 import { Badge, MainLayout, UserMenu } from "@gouvfr-lasuite/ui-components";
 import { LaGaufre } from "@/components/common/la-gaufre";
+import { ExperimentationBanner } from "@/components/common/ExperimentationBanner";
 import styles from "./AppLayout.module.css";
 import type { MainLayoutProps } from "@gouvfr-lasuite/ui-components";
 import type { PropsWithChildren } from "react";
@@ -41,16 +42,19 @@ export function AppLayout({
       <MainLayout
         enableResize
         icon={
-          <span className="headerLogo">
-            <Image
-              src={`/images/logo.svg`}
-              alt="Logo Mes Adresses"
-              width={32}
-              height={32}
-            />
-            <b>{process.env.NEXT_PUBLIC_APP_NAME}</b>
-            <Badge>BETA</Badge>
-          </span>
+          <>
+            <span className="headerLogo">
+              <Image
+                src={`/images/logo.svg`}
+                alt="Logo Mes Adresses"
+                width={32}
+                height={32}
+              />
+              <b>{process.env.NEXT_PUBLIC_APP_NAME}</b>
+              <Badge>BETA</Badge>
+            </span>
+            {user && <ExperimentationBanner />}
+          </>
         }
         rightHeaderContent={
           <div className={styles.rightHeaderContent}>
