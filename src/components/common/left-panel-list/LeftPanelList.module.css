@@ -20,6 +20,16 @@
   gap: 0.5rem;
 }
 
+.actionsRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.actionsRow > * {
+  flex: 1;
+}
+
 .search {
   flex: 1;
   min-width: 0;

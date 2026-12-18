@@ -302,6 +302,28 @@ export function LocalPathList({
       onVisibleItemsChange={setVisiblePaths}
       emptyMessage="Aucune voie locale pour cette commune."
       noResultsMessage="Aucun résultat pour ces filtres."
+      actions={
+        <>
+          <Button
+            color="brand"
+            size="small"
+            icon={<span className="material-icons">add</span>}
+            aria-label="Créer une nouvelle voie"
+            onClick={() => router.push(`/${codeCommune}/voies-locales/new`)}
+          >
+            Nouvelle voie
+          </Button>
+          <Button
+            color="neutral"
+            size="small"
+            icon={<span className="material-icons">cloud_download</span>}
+            aria-label="Importer des voies depuis la BD TOPO"
+            onClick={() => router.push(`/${codeCommune}/voies-locales/import`)}
+          >
+            Importer des voies
+          </Button>
+        </>
+      }
       footer={
         selectedIds.size > 0 ? (
           <div className={styles.qualifyFooter}>

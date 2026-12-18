@@ -69,6 +69,8 @@ export interface LeftPanelListProps<T> {
   noResultsMessage: ReactNode;
 
   header?: ReactNode;
+  /** Actions principales (ex. création, import), affichées dans la toolbar au-dessus de la recherche. */
+  actions?: ReactNode;
   footer?: ReactNode;
 
   /** `inline` : s'intègre dans un conteneur déjà scrollable (sans padding ni hauteur imposée). */
@@ -92,6 +94,7 @@ export function LeftPanelList<T>({
   emptyMessage,
   noResultsMessage,
   header,
+  actions,
   footer,
   variant = "panel",
 }: LeftPanelListProps<T>) {
@@ -149,8 +152,9 @@ export function LeftPanelList<T>({
     >
       {header}
 
-      {(matchesQuery || sortOptions || filter || selection) && (
+      {(actions || matchesQuery || sortOptions || filter || selection) && (
         <div className={styles.toolbar}>
+          {actions && <div className={styles.actionsRow}>{actions}</div>}
           {(matchesQuery || sortOptions || filter) && (
             <div className={styles.toolbarRow}>
               {matchesQuery && (

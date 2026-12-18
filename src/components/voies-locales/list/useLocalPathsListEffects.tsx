@@ -47,17 +47,13 @@ export function useLocalPathsListEffects({
 
   useEffect(() => {
     setToolbarChildren(
-      <LocalPathToolbar
-        codeCommune={codeCommune}
-        changes={changes}
-        onHighlight={setHighlightRequest}
-      />,
+      <LocalPathToolbar changes={changes} onHighlight={setHighlightRequest} />,
     );
 
     return () => {
       setToolbarChildren(null);
     };
-  }, [codeCommune, setToolbarChildren, changes]);
+  }, [setToolbarChildren, changes]);
 
   useEffect(() => {
     setMapChildren(
