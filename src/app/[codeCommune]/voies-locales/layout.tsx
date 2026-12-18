@@ -5,8 +5,6 @@ import { getEnabledPlugins } from "@/plugins/registry";
 import { PluginNotFound } from "@/components/plugin-workspace/PluginNotFound";
 import { getCommuneFlag } from "@/lib/api/blason-commune";
 import { PluginLayout } from "@/layouts/PluginLayout";
-import { LocalPathToolbar } from "@/components/voies-locales/list/LocalPathsToolbar";
-import { CommuneSettings } from "@/components/plugin-workspace/CommuneSettings";
 import { LayersSwitch } from "@/components/map/controls/LayersSwitch";
 
 const PLUGIN_ID = "voies-locales";
