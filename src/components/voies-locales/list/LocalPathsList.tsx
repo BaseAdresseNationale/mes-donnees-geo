@@ -3,7 +3,13 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useMemo, useState } from "react";
-import { Button, Tooltip } from "@gouvfr-lasuite/ui-components";
+import {
+  Button,
+  DropdownMenu,
+  type DropdownMenuOption,
+  Icon,
+  Tooltip,
+} from "@gouvfr-lasuite/ui-components";
 import styles from "./LocalPathsList.module.css";
 import {
   LocalPath,
@@ -139,7 +145,19 @@ export function LocalPathList({
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [qualifying, setQualifying] = useState(false);
   const [qualifyError, setQualifyError] = useState<string | null>(null);
+  const [isNewPathMenuOpen, setIsNewPathMenuOpen] = useState(false);
 
+  const newPathMenuOptions = useMemo<DropdownMenuOption[]>(
+    () => [
+      {
+        id: "import",
+        label: "Importer des voies",
+        icon: <Icon name="cloud_download" />,
+        callback: () => router.push(`/${codeCommune}/voies-locales/import`),
+      },
+    ],
+    [router, codeCommune],
+  );
   const changeKindById = useMemo(
     () => new Map(publication.changes.map((c) => [c.id, c.kind])),
     [publication.changes],
@@ -303,26 +321,38 @@ export function LocalPathList({
       emptyMessage="Aucune voie locale pour cette commune."
       noResultsMessage="Aucun résultat pour ces filtres."
       actions={
-        <>
+        <div className={styles.splitButton}>
           <Button
             color="brand"
             size="small"
+            className={styles.splitButtonMain}
             icon={<span className="material-icons">add</span>}
             aria-label="Créer une nouvelle voie"
             onClick={() => router.push(`/${codeCommune}/voies-locales/new`)}
           >
             Nouvelle voie
           </Button>
-          <Button
-            color="neutral"
-            size="small"
-            icon={<span className="material-icons">cloud_download</span>}
-            aria-label="Importer des voies depuis la BD TOPO"
-            onClick={() => router.push(`/${codeCommune}/voies-locales/import`)}
+          <DropdownMenu
+            options={newPathMenuOptions}
+            isOpen={isNewPathMenuOpen}
+            onOpenChange={setIsNewPathMenuOpen}
           >
-            Importer des voies
-          </Button>
-        </>
+            <Button
+              color="brand"
+              size="small"
+              className={styles.splitButtonToggle}
+              icon={
+                <Icon
+                  name={isNewPathMenuOpen ? "arrow_drop_up" : "arrow_drop_down"}
+                />
+              }
+              aria-label="Autres façons d'ajouter des voies"
+              aria-haspopup="menu"
+              aria-expanded={isNewPathMenuOpen}
+              onClick={() => setIsNewPathMenuOpen((open) => !open)}
+            />
+          </DropdownMenu>
+        </div>
       }
       footer={
         selectedIds.size > 0 ? (
