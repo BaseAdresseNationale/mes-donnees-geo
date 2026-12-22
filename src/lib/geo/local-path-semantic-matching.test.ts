@@ -9,6 +9,8 @@ import type { BdTopoTronconCandidate } from "./bd-topo";
 import type { CadastralRuralPathGeometry } from "./local-path-cadastre-matching";
 import {
   assembleLocalPathsBySemantic,
+  assembleLocalPathsFromBdTopoNames,
+  prettifyBdTopoName,
   buildCadastralEntries,
   matchEntriesToTroncons,
 } from "./local-path-semantic-matching";
@@ -216,5 +218,102 @@ describe("assembleLocalPathsBySemantic", () => {
       near.cleabs,
     ]);
     expect([...matchedIndexes]).toEqual([0]);
+  });
+});
+
+describe("prettifyBdTopoName", () => {
+  it("développe les abréviations et remet la casse des noms en capitales", () => {
+    expect(prettifyBdTopoName("CHE RURAL DE BOSHE A CHATILLON")).toBe(
+      "Chemin Rural de Boshe à Chatillon",
+    );
+    expect(prettifyBdTopoName("CHE RURAL DIT D'ACODEX")).toBe(
+      "Chemin Rural Dit d'Acodex",
+    );
+    expect(prettifyBdTopoName("Route de Serravaz")).toBe("Route de Serravaz");
+  });
+});
+
+describe("assembleLocalPathsFromBdTopoNames", () => {
+  const existing = (
+    classement: LocalPathClassement,
+    numero: number | null,
+    nom: string | null,
+    troncons: BdTopoTronconCandidate[] = [],
+  ) => ({
+    key: `existing|${classement}|${numero}|${nom}`,
+    classement,
+    numero,
+    nom,
+    segments: troncons.map((t) => ({
+      path: t.path,
+      source: "BD_TOPO" as const,
+      sourceRef: t.cleabs,
+      type: t.suggestedType,
+      revetement: t.suggestedRevetement,
+      largeurMoyenne: null,
+    })),
+  });
+  const identities = (
+    paths: { classement: string; numero: number | null; nom: string | null }[],
+  ) => paths.map((p) => [p.classement, p.numero, p.nom]);
+
+  it("ajoute les chemins ruraux et VC nommés comme tels par la BD TOPO", async () => {
+    const paths = await assembleLocalPathsFromBdTopoNames(
+      [
+        troncon(["CHE RURAL DIT DU MARTINET"], [5.6, 45.46], [5.601, 45.46]),
+        troncon(["CHE RURAL DIT DU MARTINET"], [5.601, 45.46], [5.602, 45.46]),
+        troncon(["Route de Serravaz", "VC 218"], [5.7, 45.46], [5.701, 45.46]),
+        troncon(["CHE DE PEGNAT"], [5.8, 45.46], [5.801, 45.46]),
+      ],
+      [],
+      [],
+    );
+
+    expect(identities(paths)).toEqual([
+      [CHEMIN_RURAL, null, "Chemin du Martinet"],
+      [VOIE_COMMUNALE, 218, "Route de Serravaz"],
+    ]);
+    expect(paths[0].segments).toHaveLength(2);
+  });
+
+  it("ne doublonne pas une voie déjà retenue (même nom ou même numéro)", async () => {
+    const paths = await assembleLocalPathsFromBdTopoNames(
+      [
+        troncon(["CHE RURAL DIT DU CHABLE"]),
+        troncon(["VC 12"]),
+        troncon(["VC 13"]),
+      ],
+      [
+        existing(CHEMIN_RURAL, null, "Chemin du Châble"),
+        existing(VOIE_COMMUNALE, 12, "Voie de Viviers"),
+      ],
+      [],
+    );
+
+    expect(identities(paths)).toEqual([[VOIE_COMMUNALE, 13, null]]);
+  });
+
+  it("ignore les tronçons déjà utilisés par une voie", async () => {
+    const used = troncon(["CHE RURAL DIT DES CLOS"]);
+
+    const paths = await assembleLocalPathsFromBdTopoNames(
+      [used],
+      [existing(CHEMIN_RURAL, 3, "Chemin des Hauts", [used])],
+      [],
+    );
+
+    expect(paths).toEqual([]);
+  });
+
+  it("reprend le numéro et le nom d'un libellé cadastral non assemblé", async () => {
+    const paths = await assembleLocalPathsFromBdTopoNames(
+      [troncon(["CHE RURAL DE SOUX SAIX A QUINCY"])],
+      [],
+      [cadastral(CHEMIN_RURAL, 7, "Chemin de Quincy à Sous-Saix")],
+    );
+
+    expect(paths.map((p) => [p.key, p.numero, p.nom])).toEqual([
+      ["CHEMIN_RURAL|7~bdtopo", 7, "Chemin de Quincy à Sous-Saix"],
+    ]);
   });
 });

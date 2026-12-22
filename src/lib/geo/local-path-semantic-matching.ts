@@ -4,12 +4,17 @@ import type { BdTopoTronconCandidate } from "./bd-topo";
 import {
   chainTroncons,
   distanceToLines,
+  joinPathsAcrossGaps,
   labelSimilarity,
   type AssembledLocalPath,
   type AssembledSegment,
   type CadastralRuralPathGeometry,
 } from "./local-path-cadastre-matching";
-import { isVoieCommunaleLabel, parseLocalPathLabel } from "./local-path-labels";
+import {
+  classifyBdTopoName,
+  isVoieCommunaleLabel,
+  parseLocalPathLabel,
+} from "./local-path-labels";
 
 // Matching sémantique : on rapproche le nom (et le numéro) des voies listées au cadastre
 // des noms portés par les tronçons BD TOPO, sans utiliser la géométrie du filaire cadastral.
@@ -477,4 +482,193 @@ function isNearLabels(
       (position) => distanceToLines(position, labels) <= HOMONYM_MAX_METERS,
     ),
   );
+}
+
+// ---------------------------------------------------------------------------
+// Voies nommées explicitement "chemin rural" / "voie communale" dans la BD TOPO
+// ---------------------------------------------------------------------------
+
+// Abréviations des noms BD TOPO "collaboratifs" (en capitales) pour l'affichage.
+const DISPLAY_TYPES: Record<string, string> = {
+  che: "Chemin",
+  chem: "Chemin",
+  rte: "Route",
+  imp: "Impasse",
+  mte: "Montée",
+  sent: "Sentier",
+  r: "Rue",
+  all: "Allée",
+  pas: "Passage",
+};
+const DISPLAY_LOWERCASE = new Set([
+  "de",
+  "des",
+  "du",
+  "la",
+  "le",
+  "les",
+  "au",
+  "aux",
+  "et",
+]);
+
+const capitalize = (word: string) =>
+  word.charAt(0).toUpperCase() + word.slice(1).toLowerCase();
+
+/** "CHE RURAL DE BOSHE A CHATILLON" → "Chemin Rural de Boshe à Chatillon". */
+export function prettifyBdTopoName(name: string): string {
+  if (/\p{Ll}/u.test(name)) return name;
+  return name
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((word, index) => {
+      const lower = word.toLowerCase();
+      if (index === 0 && DISPLAY_TYPES[lower]) return DISPLAY_TYPES[lower];
+      if (index > 0 && (lower === "a" || lower === "à")) return "à";
+      if (index > 0 && DISPLAY_LOWERCASE.has(lower)) return lower;
+      const elision = /^([dl])['’](.+)$/i.exec(word);
+      if (elision) {
+        return `${elision[1].toLowerCase()}'${capitalize(elision[2])}`;
+      }
+      return word.split("-").map(capitalize).join("-");
+    })
+    .join(" ");
+}
+
+interface BdTopoVoieIdentity {
+  classement: LocalPathClassement;
+  numero: number | null;
+  nom: string | null;
+}
+
+// Classement, numéro et nom qu'un tronçon tient de ses noms BD TOPO, s'ils le désignent
+// explicitement comme chemin rural ou voie communale. Un tronçon aux noms contradictoires
+// (rural et VC) est ignoré.
+function bdTopoIdentity(
+  troncon: BdTopoTronconCandidate,
+): BdTopoVoieIdentity | null {
+  const names = (troncon.names ?? []).map(prettifyBdTopoName);
+  const classified = names.flatMap((name) => {
+    const classement = classifyBdTopoName(name);
+    return classement ? [{ name, classement }] : [];
+  });
+  const classements = new Set(classified.map((c) => c.classement));
+  if (classements.size !== 1) return null;
+  const [classement] = classements;
+
+  const parsed = classified.map(({ name }) =>
+    parseLocalPathLabel([name], classement),
+  );
+  const numero = parsed.find((p) => p.numero !== null)?.numero ?? null;
+  // "VC 218" ne porte que le numéro : le nom est celui de la BAN ("Route de Serravaz").
+  const otherNames = names.filter((name) => !classifyBdTopoName(name));
+  const nom =
+    parsed.find((p) => p.nom !== null)?.nom ??
+    otherNames.find((name) => analyzeName(name).core.length > 0) ??
+    null;
+  if (numero === null && nom === null) return null;
+  return { classement, numero, nom };
+}
+
+// Même voie : même classement et même numéro, ou à défaut des noms équivalents.
+function isSameVoieIdentity(
+  a: BdTopoVoieIdentity,
+  b: BdTopoVoieIdentity,
+): boolean {
+  if (a.classement !== b.classement) return false;
+  if (a.numero !== null && b.numero !== null) return a.numero === b.numero;
+  if (!a.nom || !b.nom) return false;
+  const nameA = analyzeName(a.nom);
+  const nameB = analyzeName(b.nom);
+  return (
+    coreSimilarity(nameA.core, nameB.core) >= NAME_MATCH_MIN &&
+    !hasTypeConflict(nameA, nameB)
+  );
+}
+
+/**
+ * Voies que la BD TOPO nomme explicitement "chemin rural" ou "voie communale" et qui ne sont
+ * pas déjà dans `existing` (voies issues du cadastre). Seuls les tronçons qu'aucune voie
+ * existante n'utilise sont considérés. Une voie qui correspond à un libellé cadastral non
+ * assemblé en reprend le numéro et le nom.
+ */
+export async function assembleLocalPathsFromBdTopoNames(
+  candidates: BdTopoTronconCandidate[],
+  existing: AssembledLocalPath[],
+  cadastralPaths: CadastralRuralPathGeometry[],
+): Promise<AssembledLocalPath[]> {
+  const used = new Set(
+    existing.flatMap((path) =>
+      path.segments.flatMap((segment) =>
+        segment.sourceRef ? [segment.sourceRef] : [],
+      ),
+    ),
+  );
+  const existingIdentities: BdTopoVoieIdentity[] = existing;
+  const cadastralEntries = buildCadastralEntries(cadastralPaths).map(
+    (entry) => ({ ...entry, nom: entry.noms[0] ?? null }),
+  );
+
+  const groups = new Map<
+    string,
+    { identity: BdTopoVoieIdentity; troncons: BdTopoTronconCandidate[] }
+  >();
+  for (const troncon of candidates) {
+    if (used.has(troncon.cleabs)) continue;
+    const identity = bdTopoIdentity(troncon);
+    if (!identity) continue;
+    const group = [...groups.values()].find((g) =>
+      isSameVoieIdentity(g.identity, identity),
+    );
+    if (group) {
+      group.troncons.push(troncon);
+      group.identity.numero ??= identity.numero;
+      group.identity.nom ??= identity.nom;
+    } else {
+      const base = `bdtopo|${identity.classement}|${identity.numero ?? ""}|${coreKey(analyzeName(identity.nom ?? "").core)}`;
+      let key = base;
+      for (let i = 2; groups.has(key); i++) key = `${base}~${i}`;
+      groups.set(key, { identity: { ...identity }, troncons: [troncon] });
+    }
+  }
+
+  const paths: AssembledLocalPath[] = [];
+  const keys = new Set(existing.map((path) => path.key));
+  const uniqueKey = (base: string) => {
+    let key = base;
+    for (let i = 2; keys.has(key); i++) key = `${base}~${i}`;
+    keys.add(key);
+    return key;
+  };
+  for (const [groupKey, { identity, troncons }] of groups) {
+    if (existingIdentities.some((path) => isSameVoieIdentity(path, identity))) {
+      continue;
+    }
+    const cadastral = cadastralEntries.find((entry) =>
+      isSameVoieIdentity(entry, identity),
+    );
+    const voie: BdTopoVoieIdentity = cadastral
+      ? {
+          classement: cadastral.classement,
+          numero: cadastral.numero ?? identity.numero,
+          nom: cadastral.nom ?? identity.nom,
+        }
+      : identity;
+    const key = cadastral ? `${cadastral.key}~bdtopo` : groupKey;
+
+    const chains = joinPathsAcrossGaps(
+      (await chainTroncons(troncons)).map((segments) => ({
+        key,
+        ...voie,
+        segments,
+      })),
+    );
+    chains.forEach((path, index) => {
+      paths.push({
+        ...path,
+        key: uniqueKey(chains.length > 1 ? `${key}#${index}` : key),
+      });
+    });
+  }
+  return paths;
 }

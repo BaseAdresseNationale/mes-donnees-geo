@@ -1,6 +1,7 @@
 import { describe, expect, it } from "@jest/globals";
 import { LocalPathClassement } from "@/generated/prisma/browser";
 import {
+  classifyBdTopoName,
   isRuralPathFragment,
   isRuralPathLabel,
   isVoieCommunaleLabel,
@@ -164,5 +165,20 @@ describe("parseLocalPathLabel (commune 74183)", () => {
       numero: null,
       nom: null,
     });
+  });
+});
+
+describe("classifyBdTopoName", () => {
+  it.each([
+    ["CHE RURAL DIT DU CHABLE", CHEMIN_RURAL],
+    ["Chemin Rural dit des Bois Derrière", CHEMIN_RURAL],
+    ["C.R. de Lachât aux Gets", CHEMIN_RURAL],
+    ["VC 12", VOIE_COMMUNALE],
+    ["Voie communale de la Grange", VOIE_COMMUNALE],
+    ["CHE DE PEGNAT", null],
+    ["Route du Crôt", null],
+    ["RTE DE CREAN", null],
+  ])("« %s » → %s", (name, classement) => {
+    expect(classifyBdTopoName(name)).toBe(classement);
   });
 });

@@ -66,6 +66,23 @@ export function isVoieCommunaleLabel(parts: string[] | undefined): boolean {
   );
 }
 
+/**
+ * Classement explicitement porté par un nom de tronçon BD TOPO ("CHE RURAL DIT DU CHABLE",
+ * "Chemin rural…", "C.R. …", "VC 12", "Voie communale…"), ou `null`. Contrairement aux
+ * libellés cadastraux, "Chemin" seul ne suffit pas : c'est un type de voie courant.
+ */
+export function classifyBdTopoName(name: string): LocalPathClassement | null {
+  const rural =
+    RURAL_WORD.test(name) ||
+    new RegExp(CR_ABBREVIATION.source, "iu").test(name);
+  const communale =
+    /voie\s+communale/i.test(name) || VC_ABBREVIATION.test(name);
+  if (rural === communale) return null;
+  return rural
+    ? LocalPathClassement.CHEMIN_RURAL
+    : LocalPathClassement.VOIE_COMMUNALE;
+}
+
 // Certaines communes fournissent le libellé à l'envers (ex. finit par "Chemin" au lieu
 // de commencer par lui) : on remet le tableau dans le bon sens avant de le parser.
 export function normalizePartsOrder(
