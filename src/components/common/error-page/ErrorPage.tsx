@@ -53,7 +53,13 @@ export function ErrorPage({
           )}
         </div>
         <div className={styles.illustration}>
-          <Image src={illustration} alt="" width={441} height={400} />
+          <Image
+            src={illustration}
+            alt=""
+            width={441}
+            height={400}
+            loading="eager"
+          />
         </div>
       </main>
     </AppLayout>

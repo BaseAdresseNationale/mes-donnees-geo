@@ -4,6 +4,7 @@ import { proConnectConfig, proConnectSettings } from "@/lib/auth/proconnect";
 import {
   clearOidcTransient,
   readOidcTransient,
+  setRejectedLoginIdToken,
 } from "@/lib/auth/oidc-transient";
 import { setSession, type SessionUser } from "@/lib/auth/session";
 import { isSuperAdminEmail } from "@/lib/auth/super-admin";
@@ -117,6 +118,7 @@ export async function GET(request: Request): Promise<Response> {
 
   if (!userinfo.siret) {
     await clearOidcTransient();
+    await setRejectedLoginIdToken(tokens.id_token);
     return errorRedirect(request, "missing_siret");
   }
 
@@ -126,6 +128,7 @@ export async function GET(request: Request): Promise<Response> {
   } catch (err) {
     await clearOidcTransient();
     if (err instanceof NotACommuneError) {
+      await setRejectedLoginIdToken(tokens.id_token);
       return errorRedirect(request, "not_a_commune", err.message);
     }
     const msg = err instanceof Error ? err.message : "erreur inconnue";
