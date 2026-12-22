@@ -20,9 +20,7 @@ export function ExperimentationBanner() {
       <span className="material-icons" aria-hidden="true">
         info
       </span>
-      <span className={styles.text}>
-        Service en phase d&apos;expérimentation
-      </span>
+      <span className={styles.text}>Cet outil est en phase de test</span>
       <Button
         size="nano"
         color="info"
