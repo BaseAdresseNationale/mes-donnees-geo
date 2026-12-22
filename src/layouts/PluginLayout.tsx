@@ -4,6 +4,8 @@ import styles from "./PluginLayout.module.css";
 import { PluginSelectionDropDown } from "@/components/plugin-workspace/PluginSelectionDropDown";
 import MapContext from "@/contexts/MapContext";
 import { CommuneSettings } from "@/components/plugin-workspace/CommuneSettings";
+import { formatCommuneName } from "@/lib/geo/commune";
+import { useCommune } from "@/contexts/CommuneContext";
 
 // Menu visible par défaut ; mettre la variable à "true" pour le masquer.
 const DISABLE_PLUGIN_MENU =
@@ -25,6 +27,8 @@ export function PluginLayout({
   mapToolChildren,
 }: PluginLayoutProps) {
   const { setMapToolChildren } = useContext(MapContext);
+  const commune = useCommune();
+  const communeName = formatCommuneName(commune.nom);
 
   useEffect(() => {
     setMapToolChildren(mapToolChildren || null);
@@ -37,7 +41,7 @@ export function PluginLayout({
       role="tabpanel"
       aria-labelledby={`plugin-tab-${pluginId}`}
     >
-      {!DISABLE_PLUGIN_MENU && (
+      {!DISABLE_PLUGIN_MENU ? (
         <div className={styles.sidebarHeader}>
           <div className={styles.communeSettingsWrapper}>
             <CommuneSettings
@@ -49,6 +53,10 @@ export function PluginLayout({
             pluginId={pluginId}
             pluginLabel={pluginLabel}
           />
+        </div>
+      ) : (
+        <div className={styles.communeNameWrapper}>
+          <h3>{communeName}</h3>
         </div>
       )}
       {children}
