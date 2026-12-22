@@ -1,4 +1,5 @@
 import { ErrorPage } from "@/components/common/error-page/ErrorPage";
+import { LogoutHomeButton } from "@/components/common/error-page/LogoutHomeButton";
 
 const SUPPORT_EMAIL = "aide@suite.anct.gouv.fr";
 
@@ -120,6 +121,7 @@ export default async function ErreurPage({
           )}
         </>
       }
+      cta={status === 403 ? <LogoutHomeButton /> : undefined}
     />
   );
 }
