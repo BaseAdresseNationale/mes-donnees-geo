@@ -1,5 +1,8 @@
 import { cookies } from "next/headers";
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { randomUUID } from "node:crypto";
+import { cache } from "react";
+import { isSessionIdRevoked, revokeSessionId } from "@/lib/db/revoked-sessions";
+import { decodeToken, encodeToken, nowInSeconds } from "./signed-token";
 import { isSuperAdminEmail } from "./super-admin";
 
 const COOKIE_NAME = "mdg_session";
@@ -21,66 +24,78 @@ export interface SessionUser {
   superAdmin?: boolean;
 }
 
-function secret(): string {
-  const s = process.env.SESSION_SECRET;
-  if (!s || s.length < 16) {
-    throw new Error(
-      "SESSION_SECRET manquant ou trop court (16 caractères minimum).",
-    );
-  }
-  return s;
+interface SessionData {
+  /** Identifiant de la session, inscrit en base à la déconnexion. */
+  id: string;
+  user: SessionUser;
 }
 
-function sign(payload: string): string {
-  return createHmac("sha256", secret()).update(payload).digest("base64url");
-}
+// cache() : une seule lecture en base par rendu, partagée entre layouts et page.
+const isRevoked = cache(isSessionIdRevoked);
 
-function encode(user: SessionUser): string {
-  const payload = Buffer.from(JSON.stringify(user), "utf8").toString(
-    "base64url",
-  );
-  return `${payload}.${sign(payload)}`;
-}
-
-function decode(token: string): SessionUser | null {
-  const [payload, sig] = token.split(".");
-  if (!payload || !sig) return null;
-  const expected = sign(payload);
-  const a = Buffer.from(sig);
-  const b = Buffer.from(expected);
-  if (a.length !== b.length || !timingSafeEqual(a, b)) return null;
-  try {
-    return JSON.parse(
-      Buffer.from(payload, "base64url").toString("utf8"),
-    ) as SessionUser;
-  } catch {
-    return null;
-  }
-}
-
-export async function setSession(user: SessionUser): Promise<void> {
+async function writeSessionCookie(
+  data: SessionData,
+  exp: number,
+): Promise<void> {
   const jar = await cookies();
-  jar.set(COOKIE_NAME, encode(user), {
+  jar.set(COOKIE_NAME, encodeToken("session", data, exp), {
     httpOnly: true,
     sameSite: "lax",
     secure: process.env.NODE_ENV === "production",
     path: "/",
-    maxAge: user.superAdmin ? SUPER_ADMIN_MAX_AGE_SECONDS : MAX_AGE_SECONDS,
+    maxAge: exp - nowInSeconds(),
   });
 }
 
-export async function clearSession(): Promise<void> {
+async function readSessionCookie() {
+  const jar = await cookies();
+  const token = jar.get(COOKIE_NAME)?.value;
+  return token ? decodeToken<SessionData>("session", token) : null;
+}
+
+async function readActiveSession() {
+  const session = await readSessionCookie();
+  if (!session) return null;
+  const { id, user } = session.data;
+  if (user.superAdmin && !isSuperAdminEmail(user.email)) return null;
+  if (await isRevoked(id)) return null;
+  return session;
+}
+
+/** Ouvre une nouvelle session. */
+export async function setSession(user: SessionUser): Promise<void> {
+  const maxAge = user.superAdmin
+    ? SUPER_ADMIN_MAX_AGE_SECONDS
+    : MAX_AGE_SECONDS;
+  await writeSessionCookie({ id: randomUUID(), user }, nowInSeconds() + maxAge);
+}
+
+/**
+ * Modifie la session en cours en gardant son identifiant et son échéance :
+ * sinon elle serait prolongée, et la déconnexion ne fermerait pas les copies
+ * faites avant la modification.
+ */
+export async function updateSession(
+  changes: Partial<SessionUser>,
+): Promise<void> {
+  const session = await readActiveSession();
+  if (!session) throw new Error("UNAUTHENTICATED");
+  const { id, user } = session.data;
+  await writeSessionCookie({ id, user: { ...user, ...changes } }, session.exp);
+}
+
+/** Ferme la session côté serveur, puis efface le cookie. */
+export async function endSession(): Promise<void> {
+  const session = await readSessionCookie();
+  if (session) {
+    await revokeSessionId(session.data.id, new Date(session.exp * 1000));
+  }
   const jar = await cookies();
   jar.delete(COOKIE_NAME);
 }
 
 export async function getSession(): Promise<SessionUser | null> {
-  const jar = await cookies();
-  const token = jar.get(COOKIE_NAME)?.value;
-  if (!token) return null;
-  const session = decode(token);
-  if (session?.superAdmin && !isSuperAdminEmail(session.email)) return null;
-  return session;
+  return (await readActiveSession())?.data.user ?? null;
 }
 
 export async function requireSession(): Promise<SessionUser> {

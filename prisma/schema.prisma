@@ -22,6 +22,16 @@ model BdTopoImportJob {
   @@map("bd_topo_import_jobs")
 }
 
+// Sessions fermées par une déconnexion avant leur échéance. Table technique, sans
+// soft-delete : une ligne est purgée dès que la session a expiré.
+model RevokedSession {
+  id        String   @id @db.Uuid
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(6)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@map("revoked_sessions")
+}
+
 model CommuneSettings {
   id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   codeInsee       String    @unique @map("code_insee") @db.VarChar(5)

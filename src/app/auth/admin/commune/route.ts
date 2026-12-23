@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getSession, setSession } from "@/lib/auth/session";
+import { getSession, updateSession } from "@/lib/auth/session";
 import { fetchCommuneName, isValidInseeCode } from "@/lib/geo/commune";
 import { resolveAppUrl } from "@/lib/http/request-url";
 
@@ -34,8 +34,7 @@ export async function POST(request: Request): Promise<Response> {
     `[auth] super admin ${session.email} bascule sur la commune ${codeInsee} (${nom})`,
   );
 
-  await setSession({
-    ...session,
+  await updateSession({
     communeInsee: codeInsee,
     communeName: nom,
     communeSiret: "",

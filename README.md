@@ -133,13 +133,13 @@ enums, `nom` ≤ 200 caractères, coordonnées dans WGS84.
 
 En développement, l'auth ProConnect est **stubbée** : `POST /auth/login` crée une session locale avec une identité fictive. En production, on branche le vrai flux OIDC ProConnect (`openid-client`).
 
-Cookie de session HttpOnly + SameSite=Lax, signé.
+Cookie de session HttpOnly + SameSite=Lax, signé. Le type du cookie et son échéance (8 h, 2 h en mode support) sont signés et vérifiés par le serveur à chaque requête. La déconnexion inscrit l'identifiant de la session dans la table `revoked_sessions`, ce qui ferme aussi ses copies ; les lignes expirées sont purgées chaque nuit.
 
 ### Mode support (super admin)
 
 Les agents dont l'email ProConnect figure dans `SUPER_ADMIN_EMAILS` (liste séparée par des virgules) ne passent pas par la résolution SIRET → commune : après connexion, ils arrivent sur `/admin` pour choisir une commune (`POST /auth/admin/commune`), qui est alors écrite dans la session. Toutes les routes restent scopées à `session.communeInsee`, sans autre modification.
 
-- Session limitée à 2 h ; retirer un email de la variable révoque immédiatement ses sessions.
+- Session limitée à 2 h, sans prolongation au changement de commune ; retirer un email de la variable révoque immédiatement ses sessions.
 - Connexions et changements de commune sont journalisés (`[auth]` dans les logs) ; l'email réel de l'agent reste transmis à mes-adresses-api (`x-acting-user`).
 - Un bandeau « Mode support » est affiché dans l'en-tête ; la création de BAL est refusée (elle ajouterait l'agent comme administrateur de la BAL).
 

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { clearSession, getSession } from "@/lib/auth/session";
+import { endSession, getSession } from "@/lib/auth/session";
 import {
   buildProConnectEndSessionUrl,
   proConnectConfig,
@@ -13,7 +13,7 @@ import { resolveAppUrl } from "@/lib/http/request-url";
 export async function POST(request: Request): Promise<Response> {
   const session = await getSession();
   const idToken = session?.idToken ?? (await readRejectedLoginIdToken());
-  await clearSession();
+  await endSession();
   await clearRejectedLoginIdToken();
 
   if (idToken) {
