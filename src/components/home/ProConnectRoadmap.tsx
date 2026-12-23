@@ -28,7 +28,7 @@ export function ProConnectRoadmap() {
         prenom.nom@nomdemairie.fr). Anticipez dès maintenant les délais pour
         obtenir une adresse conforme.
       </p>
-      <ol className={styles.steps}>
+      <ol className={styles.steps} role="list">
         {STEPS.map(({ title, description, emphasis }, index) => (
           <li key={title} className={styles.step}>
             <span className={styles.marker} aria-hidden="true">
