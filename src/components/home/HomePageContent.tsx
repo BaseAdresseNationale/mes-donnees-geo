@@ -1,5 +1,6 @@
 "use client";
 import styles from "./HomePageContent.module.css";
+import { ProConnectRoadmap } from "./ProConnectRoadmap";
 import { AppLayout } from "@/layouts/AppLayout";
 import {
   Footer,
@@ -32,12 +33,21 @@ export function HomePageContent() {
             banner={`/images/banner.png`}
             subtitle="Testez la nouvelle application de gestion de vos voies communales et chemins ruraux en toute simplicité"
             mainButton={
-              <form action="/auth/login" method="post">
-                <ProConnectButton />
-              </form>
+              <div className={styles.mainButtonContainer}>
+                <form action="/auth/login" method="post">
+                  <ProConnectButton />
+                </form>
+                <a href="https://proconnect.crisp.help/fr/" target="_blank">
+                  Besoin d&apos;aide pour vous connecter ?
+                  <span className="material-icons" aria-hidden="true">
+                    open_in_new
+                  </span>
+                </a>
+              </div>
             }
           />
         </HomeGutter>
+        <ProConnectRoadmap />
       </main>
       <Footer
         externalLinks={[
