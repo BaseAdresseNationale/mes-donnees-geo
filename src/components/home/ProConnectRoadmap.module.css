@@ -1,0 +1,138 @@
+.roadmap {
+  --marker-size: 2rem;
+  --steps-gap: var(--c--globals--spacings--4xl);
+  --line-color: var(--c--contextuals--background--semantic--brand--secondary);
+
+  width: 100%;
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: var(--c--globals--spacings--2xl);
+  padding-top: 0;
+}
+
+.title {
+  margin: 0 0 var(--c--globals--spacings--base);
+  font-size: var(--c--globals--font--sizes--h5);
+  font-weight: 700;
+  color: var(--c--contextuals--content--semantic--neutral--primary);
+}
+
+.intro {
+  margin: 0;
+  font-size: var(--c--globals--font--sizes--sm);
+  line-height: 1.5;
+  color: var(--c--contextuals--content--semantic--neutral--secondary);
+}
+
+.steps {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: var(--steps-gap);
+  margin: var(--c--globals--spacings--base) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.step {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--c--globals--spacings--md);
+}
+
+.step::before {
+  content: "";
+  position: absolute;
+  top: calc(var(--marker-size) / 2 - 1px);
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: var(--line-color);
+}
+
+/* Prolonge la ligne dans la gouttière jusqu'à l'étape suivante. */
+.step:not(:last-child)::before {
+  right: calc(-1 * var(--steps-gap));
+}
+
+.marker {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: var(--marker-size);
+  height: var(--marker-size);
+  border-radius: 50%;
+  font-weight: 700;
+  color: var(--c--contextuals--content--semantic--brand--primary);
+  background: var(--line-color);
+}
+
+.card {
+  flex-grow: 1;
+  width: 100%;
+  padding: var(--c--globals--spacings--base);
+  border: 1px solid var(--c--contextuals--border--surface--primary);
+  border-radius: 8px;
+  background: var(--c--contextuals--background--surface--primary);
+  box-shadow: 0 2px 4px rgb(0 0 0 / 6%);
+}
+
+.cardTitle {
+  margin: 0 0 var(--c--globals--spacings--xs);
+  font-size: var(--c--globals--font--sizes--h6);
+  font-weight: 700;
+  color: var(--c--contextuals--content--semantic--brand--primary);
+}
+
+.cardDescription {
+  margin: 0;
+  line-height: 1.5;
+  color: var(--c--contextuals--content--semantic--neutral--secondary);
+  font-size: var(--c--globals--font--sizes--sm);
+}
+
+.cardDescription strong {
+  display: block;
+  font-weight: 700;
+}
+
+@media (max-width: 767px) {
+  .roadmap {
+    padding: var(--c--globals--spacings--lg) var(--c--globals--spacings--base);
+  }
+
+  .steps {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: var(--c--globals--spacings--md);
+    margin-top: var(--c--globals--spacings--lg);
+    padding: 0;
+  }
+
+  .step {
+    flex-direction: row;
+    align-items: flex-start;
+    gap: var(--c--globals--spacings--base);
+  }
+
+  .step::before,
+  .step:not(:last-child)::before {
+    top: 0;
+    bottom: 0;
+    left: calc(var(--marker-size) / 2 - 1px);
+    right: auto;
+    width: 2px;
+    height: auto;
+  }
+
+  .step:not(:last-child)::before {
+    bottom: calc(-1 * var(--c--globals--spacings--md));
+  }
+
+  .card {
+    width: auto;
+    min-width: 0;
+  }
+}
