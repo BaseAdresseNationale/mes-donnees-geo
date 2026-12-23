@@ -6,6 +6,9 @@ export async function register(): Promise<void> {
     const { startBdTopoImportPurge } =
       await import("@/lib/cron/bd-topo-import-purge");
     startBdTopoImportPurge();
+    const { startRevokedSessionsPurge } =
+      await import("@/lib/cron/revoked-sessions-purge");
+    startRevokedSessionsPurge();
   }
 
   if (process.env.NEXT_RUNTIME === "edge") {
