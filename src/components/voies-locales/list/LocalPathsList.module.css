@@ -34,11 +34,14 @@
 }
 
 .splitButton {
-  display: inline-flex;
+  display: flex;
   align-items: stretch;
+  width: 100%;
 }
 
 .splitButton .splitButtonMain {
+  flex: 1;
+  justify-content: center;
   border-top-right-radius: 0;
   border-bottom-right-radius: 0;
 }
