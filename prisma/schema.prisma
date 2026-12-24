@@ -111,8 +111,9 @@ enum LocalPathDelimitation {
 }
 
 enum LocalPathSource {
-  MANUEL  @map("manuel")
-  BD_TOPO @map("bd_topo")
+  MANUEL   @map("manuel")
+  BD_TOPO  @map("bd_topo")
+  CADASTRE @map("cadastre")
 
   @@map("local_path_source")
 }

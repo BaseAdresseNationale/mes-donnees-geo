@@ -48,7 +48,8 @@ import {
 import { VoiesLocalesFormMap } from "./LocalPathFormMap";
 import { geometryBounds } from "@/lib/geo/bounds";
 import MapContext from "@/contexts/MapContext";
-import { MERGE_TOLERANCE_METERS, metersBetween } from "../useLocalPathDrawer";
+import { MERGE_TOLERANCE_METERS } from "../useLocalPathDrawer";
+import { freeEnds, metersBetween } from "../segment-graph";
 import Link from "next/link";
 import { trackEvent } from "@/lib/analytics/matomo";
 
@@ -77,14 +78,13 @@ const DELETION_REASON_OPTIONS = Object.values(LocalPathDeletionReason).map(
   }),
 );
 
-const PORTION_HINT =
-  "Disponible si les segments sélectionnés sont contigus et incluent une extrémité du chemin.";
+const DEFUSE_ALL_HINT =
+  "Gardez au moins un segment dans ce chemin pour défusionner les autres.";
 
 interface SegmentItem {
   segment: Segment;
   index: number;
   length: number;
-  isOuter: boolean;
 }
 
 function formatLength(meters: number): string {
@@ -203,36 +203,38 @@ export function LocalPathForm({
     initial ? { segments: initial.segments } : null,
   );
 
-  // Autres chemins dont une extrémité touche (à ~15m près) une extrémité du
-  // chemin en cours d'édition (chaîne finie, ou pointe du tracé en cours si on
-  // est en train de dessiner) : proposés à la fusion.
+  // Autres chemins dont une extrémité libre touche (à ~15m près) une extrémité
+  // libre du chemin en cours d'édition (ou la pointe du tracé en cours si on est
+  // en train de dessiner) : proposés à la fusion.
   const mergeablePaths = useMemo(() => {
     const preview = drawer.previewCoordinates;
-    let chainStart = drawer.segments[0]?.coordinates[0];
-    let chainEnd = drawer.segments.at(-1)?.coordinates.at(-1);
+    let ends = freeEnds(drawer.segments).map((end) => end.position);
     if (preview) {
+      // Le tracé en cours prolonge une extrémité libre (ou démarre un nouveau
+      // chemin) : cette extrémité est remplacée par la pointe dynamique.
       const tip = preview.at(-1)!;
-      // Le tracé en cours prolonge soit le début, soit la fin de la chaîne
-      // (ou aucun des deux si elle est vide, nouveau chemin) : seule
-      // l'extrémité réellement prolongée devient la pointe dynamique.
-      if (chainStart && metersBetween(preview[0], chainStart) <= 5) {
-        chainStart = tip;
-      } else {
-        chainEnd = tip;
-        chainStart = chainStart ?? preview[0];
-      }
+      const extended = ends.findIndex(
+        (end) => metersBetween(preview[0], end) <= 5,
+      );
+      ends =
+        extended === -1
+          ? [...ends, preview[0], tip]
+          : ends.map((end, i) => (i === extended ? tip : end));
     }
-    if (!chainStart || !chainEnd) return [];
+    if (ends.length === 0) return [];
     return otherPaths.filter((p) => {
       if (drawer.mergedPathIds.includes(p.id)) return false;
       if (p.segments.length === 0) return false;
-      const otherStart = p.segments[0].path.coordinates[0];
-      const otherEnd = p.segments.at(-1)!.path.coordinates.at(-1)!;
-      return (
-        metersBetween(chainStart, otherStart) <= MERGE_TOLERANCE_METERS ||
-        metersBetween(chainStart, otherEnd) <= MERGE_TOLERANCE_METERS ||
-        metersBetween(chainEnd, otherStart) <= MERGE_TOLERANCE_METERS ||
-        metersBetween(chainEnd, otherEnd) <= MERGE_TOLERANCE_METERS
+      const otherEnds = freeEnds(
+        p.segments.map((segment) => ({
+          coordinates: segment.path.coordinates,
+        })),
+      );
+      return ends.some((end) =>
+        otherEnds.some(
+          (other) =>
+            metersBetween(end, other.position) <= MERGE_TOLERANCE_METERS,
+        ),
       );
     });
   }, [
@@ -333,7 +335,6 @@ export function LocalPathForm({
         segment,
         index,
         length: segmentLengths[index] ?? 0,
-        isOuter: index === 0 || index === drawer.segments.length - 1,
       })),
     [drawer.segments, segmentLengths],
   );
@@ -355,9 +356,8 @@ export function LocalPathForm({
     [selectedSegmentIds],
   );
 
-  // Raccourci clavier : Delete/Backspace supprime le segment sélectionné
-  // (si autorisé — `removeSegment` n'accepte que les extrémités). Ignoré quand
-  // la saisie est dans un champ de formulaire.
+  // Raccourci clavier : Delete/Backspace supprime le segment sélectionné.
+  // Ignoré quand la saisie est dans un champ de formulaire.
   const { selectedSegmentId, removeSegment } = drawer;
   useEffect(() => {
     if (!selectedSegmentId) return;
@@ -381,24 +381,17 @@ export function LocalPathForm({
 
   const isEdit = Boolean(initial);
 
-  // Une portion (segments cochés contigus, touchant une extrémité) peut être
-  // retirée du chemin sans le scinder en deux.
+  // Les segments cochés peuvent être retirés du chemin, ou détachés dans un
+  // nouveau chemin s'il en reste au moins un.
   const portion = useMemo(() => {
     const indices = new Set<number>();
     drawer.segments.forEach((s, i) => {
       if (selectedSegmentIds.has(s.id)) indices.add(i);
     });
-    const sorted = [...indices];
-    const first = sorted[0];
-    const last = sorted.at(-1);
-    const valid =
-      sorted.length > 0 &&
-      last! - first + 1 === sorted.length &&
-      (first === 0 || last === drawer.segments.length - 1);
     return {
       indices,
-      canRemove: valid,
-      canDefuse: valid && sorted.length < drawer.segments.length,
+      canRemove: indices.size > 0,
+      canDefuse: indices.size > 0 && indices.size < drawer.segments.length,
     };
   }, [drawer.segments, selectedSegmentIds]);
 
@@ -713,27 +706,23 @@ export function LocalPathForm({
                       Édition multiple ({selectedSegmentIds.size})
                     </Button>
 
-                    <HintWhenDisabled
-                      hint={!portion.canRemove ? PORTION_HINT : null}
+                    <Button
+                      type="button"
+                      size="small"
+                      color="error"
+                      variant="secondary"
+                      icon={<span className="material-icons">delete</span>}
+                      onClick={removePortion}
+                      disabled={pending || !portion.canRemove}
                     >
-                      <Button
-                        type="button"
-                        size="small"
-                        color="error"
-                        variant="secondary"
-                        icon={<span className="material-icons">delete</span>}
-                        onClick={removePortion}
-                        disabled={pending || !portion.canRemove}
-                      >
-                        Supprimer
-                      </Button>
-                    </HintWhenDisabled>
+                      Supprimer
+                    </Button>
                     <HintWhenDisabled
                       hint={
                         !isEdit
                           ? "Enregistrez le chemin avant de défusionner."
                           : !portion.canDefuse
-                            ? PORTION_HINT
+                            ? DEFUSE_ALL_HINT
                             : null
                       }
                     >
@@ -755,7 +744,7 @@ export function LocalPathForm({
                 )}
               </>
             }
-            renderItem={({ segment: seg, index: i, length, isOuter }, ctx) => (
+            renderItem={({ segment: seg, index: i, length }, ctx) => (
               <div
                 className={styles.segmentItem}
                 onMouseEnter={ctx.onMouseEnter}
@@ -807,17 +796,8 @@ export function LocalPathForm({
                   variant="tertiary"
                   className={styles.segmentRemove}
                   onClick={() => drawer.removeSegment(seg.id)}
-                  aria-label={
-                    isOuter
-                      ? `Supprimer le segment ${i + 1}`
-                      : "Seules les extrémités du chemin peuvent être supprimées"
-                  }
-                  title={
-                    isOuter
-                      ? undefined
-                      : "Seules les extrémités du chemin peuvent être supprimées"
-                  }
-                  disabled={pending || !isOuter}
+                  aria-label={`Supprimer le segment ${i + 1}`}
+                  disabled={pending}
                   icon={<span className="material-icons">delete</span>}
                 />
               </div>

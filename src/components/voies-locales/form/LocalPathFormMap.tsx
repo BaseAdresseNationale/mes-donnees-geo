@@ -24,6 +24,7 @@ import {
 } from "@/components/voies-locales/MapLegend";
 import { lineMidpoint } from "@/lib/geo/line-midpoint";
 import { Segment } from "../useLocalPathDrawer";
+import { freeEnds } from "../segment-graph";
 import {
   BD_TOPO_SNAP_LAYER_ID,
   BD_TOPO_SNAP_MAX_ZOOM,
@@ -127,14 +128,12 @@ export function VoiesLocalesFormMap({
   const editFeatureCollection = useMemo<FeatureCollection<LineString>>(
     () => ({
       type: "FeatureCollection",
-      features: drawSegments.map(
-        (seg): Feature<LineString> => ({
-          type: "Feature",
-          id: seg.id,
-          properties: { id: seg.id, revetement: seg.revetement },
-          geometry: { type: "LineString", coordinates: seg.coordinates },
-        }),
-      ),
+      features: drawSegments.map((seg): Feature<LineString> => ({
+        type: "Feature",
+        id: seg.id,
+        properties: { id: seg.id, revetement: seg.revetement },
+        geometry: { type: "LineString", coordinates: seg.coordinates },
+      })),
     }),
     [drawSegments],
   );
@@ -181,29 +180,21 @@ export function VoiesLocalesFormMap({
     [mergeablePaths],
   );
 
-  // Poignées aux deux extrémités du chemin (hors segment d'aperçu en cours de
-  // tracé) : un point à chaque bout de la chaîne contiguë. On MASQUE la poignée
-  // à l'extrémité du segment sélectionné (segment externe) pour laisser
-  // apparaître le point blanc éditable de terra-draw.
+  // Poignées aux extrémités libres du chemin (hors segment d'aperçu en cours
+  // de tracé) : deux pour une chaîne, une par antenne d'un réseau, deux par
+  // morceau d'un chemin discontinu. On MASQUE la poignée d'un segment
+  // sélectionné pour laisser apparaître le point blanc éditable de terra-draw.
   const endpointFeatureCollection = useMemo<FeatureCollection<Point>>(() => {
     const real = drawSegments.filter((s) => s.id !== "__preview__");
-    const first = real[0];
-    const last = real.at(-1);
-    const start = first?.coordinates[0];
-    const end = last?.coordinates.at(-1);
-    const features: Feature<Point>[] = [];
-    if (start && first && first.id !== selectedSegmentId)
-      features.push({
+    const features: Feature<Point>[] = freeEnds(real)
+      .filter((end) => real[end.index].id !== selectedSegmentId)
+      .map((end) => ({
         type: "Feature",
-        properties: { handle: "start" },
-        geometry: { type: "Point", coordinates: start },
-      });
-    if (end && last && last.id !== selectedSegmentId)
-      features.push({
-        type: "Feature",
-        properties: { handle: "end" },
-        geometry: { type: "Point", coordinates: end },
-      });
+        properties: {
+          handle: `${real[end.index].id}:${end.atStart ? "start" : "end"}`,
+        },
+        geometry: { type: "Point", coordinates: end.position },
+      }));
     return { type: "FeatureCollection", features };
   }, [drawSegments, selectedSegmentId]);
 

@@ -16,9 +16,13 @@ const MATCH_BUFFER_METERS = 8;
 const SAMPLE_STEP_METERS = 5;
 // Marge du pré-filtre bbox (~55 m en latitude), très supérieure à MATCH_BUFFER_METERS.
 const BBOX_MARGIN_DEGREES = 0.0005;
-// Une voie n'est validée que si ≥ 80 % du filaire cadastral est couvert et ≥ 80 % du
-// tracé retenu est dans le couloir.
+// Une voie est validée si ≥ 80 % du tracé retenu est dans le couloir (précision) et si
+// ≥ 80 % du filaire cadastral est couvert. À défaut de couverture, une voie nommée ou
+// numérotée l'est partiellement si au moins PARTIAL_MIN_INSIDE_METERS de tronçons BD TOPO
+// longent son filaire : la commune complète ensuite le tracé (couverture affichée à l'import).
 const MIN_COVERAGE_RATIO = 0.8;
+const MIN_PRECISION_RATIO = 0.8;
+const PARTIAL_MIN_INSIDE_METERS = 100;
 // Longueur minimale d'une voie assemblée (en-deçà, c'est du bruit).
 const MIN_PATH_METERS = 40;
 // Un tronçon n'entre dans le graphe que s'il est au moins à moitié dans le couloir.
@@ -37,6 +41,11 @@ const JOIN_NAME_SIMILARITY = 0.8;
 const GAP_FILL_MIN_METERS = 2;
 // Un tronçon recouvrant un fragment de libellé est retenu si ≥ 50 % du fragment est dans son couloir.
 const FRAGMENT_MIN_COVERAGE = 0.5;
+// Nombre max de chemins distincts extraits d'une même composante (réseau ramifié).
+const MAX_PATHS_PER_COMPONENT = 5;
+// Un chemin supplémentaire dans une composante doit couvrir au moins cette longueur de
+// filaire encore non couvert.
+const MIN_EXTRA_PATH_COVERAGE_METERS = MIN_PATH_METERS;
 // Natures BD TOPO pouvant être un chemin rural lorsque seul un fragment de libellé les désigne.
 const FRAGMENT_TRONCON_NATURES = new Set([
   "Chemin",
@@ -52,6 +61,8 @@ export interface CadastralRuralPathGeometry {
   classement: LocalPathClassement;
   /** Fragment de libellé ("Chemin" ou "rural" seul) : indice de localisation, voir `assembleFromFragments`. */
   fragment?: boolean;
+  /** Identifiant de l'objet cadastral (ex. "Objet_1437565"), propre à un millésime. */
+  id?: string;
 }
 
 export interface AssembledSegment {
@@ -84,6 +95,11 @@ interface CadastralGroup {
   lines: LineString[];
   lineBboxes: Bbox[];
   bbox: Bbox;
+  /**
+   * Sous-groupes par écriture exacte du nom ("St Denis" / "Saint-Denis"), quand le groupe en
+   * réunit plusieurs : évalués séparément si le groupe entier n'est pas validé.
+   */
+  variants?: CadastralGroup[];
 }
 
 interface CandidateWithBbox {
@@ -99,6 +115,12 @@ interface Edge {
   length: number;
   /** Part (0..1) du tronçon située à ≤ MATCH_BUFFER_METERS du filaire. */
   insideRatio: number;
+  /**
+   * Longueur (m) hors couloir au début / à la fin du tronçon (sens de sa géométrie) : un
+   * libellé cadastral ne couvre souvent qu'une partie du tronçon BD TOPO qui le porte.
+   */
+  outsideStart: number;
+  outsideEnd: number;
   /** Indices des échantillons du filaire situés à ≤ MATCH_BUFFER_METERS du tronçon. */
   covered: Set<number>;
 }
@@ -157,7 +179,7 @@ function bboxesOverlap(a: Bbox, b: Bbox): boolean {
 // Distance (m) d'un point à l'ensemble de lignes. Projection planaire locale : exacte à
 // quelques mètres, bien plus rapide que `nearestPointOnLine` de turf (appelé des millions
 // de fois sur de grosses communes).
-function distanceToLines(coord: Position, lines: LineString[]): number {
+export function distanceToLines(coord: Position, lines: LineString[]): number {
   const metersPerDegree = (Math.PI / 180) * 6_371_000;
   const kx = Math.cos((coord[1] * Math.PI) / 180) * metersPerDegree;
   const ky = metersPerDegree;
@@ -182,12 +204,16 @@ function distanceToLines(coord: Position, lines: LineString[]): number {
   return Math.sqrt(bestSq);
 }
 
-// Normalise un libellé pour la comparaison (accents/casse/espaces insensibles).
-function normalizeLabel(label: string): string {
+// Normalise un libellé pour la comparaison : accents, casse, tirets et abréviations
+// "St"/"Ste" ignorés ("Messy à St Denis" = "Messy à Saint-Denis").
+export function normalizeLabel(label: string): string {
   return label
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .toLocaleLowerCase()
+    .replace(/[-‐]/g, " ")
+    .replace(/\bst\b\.?/g, "saint")
+    .replace(/\bste\b\.?/g, "sainte")
     .trim()
     .replace(/\s+/g, " ");
 }
@@ -213,7 +239,7 @@ function levenshteinDistance(a: string, b: string): number {
 }
 
 // Similarité normalisée entre 0 (rien en commun) et 1 (identiques).
-function labelSimilarity(a: string, b: string): number {
+export function labelSimilarity(a: string, b: string): number {
   const maxLength = Math.max(a.length, b.length);
   if (maxLength === 0) return 1;
   return 1 - levenshteinDistance(a, b) / maxLength;
@@ -233,7 +259,7 @@ function createYielder(): () => Promise<void> {
   };
 }
 
-function samplePath(path: LineString): Position[] {
+export function samplePath(path: LineString): Position[] {
   const coords = path.coordinates;
   if (coords.length < 2) return [];
   const segmentLengths: number[] = [];
@@ -274,20 +300,21 @@ function samplePath(path: LineString): Position[] {
 // Regroupement cadastral et évaluation des tronçons
 // ---------------------------------------------------------------------------
 
-// Regroupe les lignes cadastrales par identité stricte (classement + numéro + libellé
+// Regroupe les lignes cadastrales par identité stricte (classement + numéro + nom
 // normalisé identiques). Une ligne sans numéro ni nom reste seule : rien ne dit qu'elle
 // désigne le même chemin qu'une autre.
 function groupCadastralPaths(
   cadastralPaths: CadastralRuralPathGeometry[],
 ): CadastralGroup[] {
   const groups = new Map<string, CadastralGroup>();
-  cadastralPaths.forEach((cadastral, index) => {
-    const named = cadastral.numero !== null || cadastral.nom !== null;
-    const key = named
-      ? `${cadastral.classement}|${cadastral.numero ?? ""}|${normalizeLabel(cadastral.libelle)}`
-      : `feat:${index}`;
+  const variants = new Map<string, Map<string, CadastralGroup>>();
+  const addLine = (
+    target: Map<string, CadastralGroup>,
+    key: string,
+    cadastral: CadastralRuralPathGeometry,
+  ) => {
     const lineBbox = bbox(cadastral.path) as Bbox;
-    const existing = groups.get(key);
+    const existing = target.get(key);
     if (existing) {
       existing.lines.push(cadastral.path);
       existing.lineBboxes.push(lineBbox);
@@ -298,7 +325,7 @@ function groupCadastralPaths(
         Math.max(existing.bbox[3], lineBbox[3]),
       ];
     } else {
-      groups.set(key, {
+      target.set(key, {
         key,
         numero: cadastral.numero,
         nom: cadastral.nom,
@@ -308,8 +335,27 @@ function groupCadastralPaths(
         bbox: lineBbox,
       });
     }
+  };
+
+  cadastralPaths.forEach((cadastral, index) => {
+    const named = cadastral.numero !== null || cadastral.nom !== null;
+    const prefix = `${cadastral.classement}|${cadastral.numero ?? ""}|`;
+    const key = named
+      ? `${prefix}${normalizeLabel(cadastral.nom ?? "")}`
+      : `feat:${index}`;
+    addLine(groups, key, cadastral);
+    if (!named) return;
+    if (!variants.has(key)) variants.set(key, new Map());
+    const exact = (cadastral.nom ?? "").toLocaleLowerCase().trim();
+    addLine(variants.get(key)!, `${prefix}${exact}`, cadastral);
   });
-  return [...groups.values()];
+
+  return [...groups.values()].map((group) => {
+    const groupVariants = [...(variants.get(group.key)?.values() ?? [])];
+    return groupVariants.length > 1
+      ? { ...group, variants: groupVariants }
+      : group;
+  });
 }
 
 async function analyzeEdges(
@@ -330,10 +376,14 @@ async function analyzeEdges(
 
     const pathSamples = (item.samples ??= samplePath(candidate.path));
     if (pathSamples.length === 0) continue;
-    const inside = pathSamples.filter(
+    const insideFlags = pathSamples.map(
       (sample) => distanceToLines(sample, nearbyLines) <= MATCH_BUFFER_METERS,
-    ).length;
+    );
+    const inside = insideFlags.filter(Boolean).length;
     if (inside === 0) continue;
+    const intervals = Math.max(1, pathSamples.length - 1);
+    const outsideStart = insideFlags.indexOf(true);
+    const outsideEnd = insideFlags.length - 1 - insideFlags.lastIndexOf(true);
 
     const covered = new Set<number>();
     samples.forEach((sample, index) => {
@@ -348,20 +398,36 @@ async function analyzeEdges(
       candidate,
       length: candidate.longueur,
       insideRatio: inside / pathSamples.length,
+      outsideStart: (outsideStart / intervals) * candidate.longueur,
+      outsideEnd: (outsideEnd / intervals) * candidate.longueur,
       covered,
     });
   }
   return edges;
 }
 
-function precisionRatio(edges: Edge[]): number {
-  const total = edges.reduce((sum, edge) => sum + edge.length, 0);
-  if (total === 0) return 0;
-  const inside = edges.reduce(
-    (sum, edge) => sum + edge.length * edge.insideRatio,
-    0,
-  );
-  return inside / total;
+// Part de la longueur retenue qui est dans le couloir. Le dépassement du tronçon de tête
+// et du tronçon de queue au-delà du filaire cadastral n'est pas pénalisé : le libellé ne
+// couvre souvent qu'une partie du tronçon BD TOPO, dont la géométrie ne peut être coupée.
+function precisionRatio(paths: ChosenPath[]): number {
+  let total = 0;
+  let inside = 0;
+  for (const path of paths) {
+    for (const edge of path.edges) {
+      total += edge.length;
+      inside += edge.length * edge.insideRatio;
+    }
+    const first = path.steps[0];
+    const last = path.steps[path.steps.length - 1];
+    const forward = (step: Step) => step.edge.from === step.from;
+    inside += forward(first)
+      ? first.edge.edge.outsideStart
+      : first.edge.edge.outsideEnd;
+    inside += forward(last)
+      ? last.edge.edge.outsideEnd
+      : last.edge.edge.outsideStart;
+  }
+  return total === 0 ? 0 : Math.min(1, inside / total);
 }
 
 // Composantes connexes (tronçons partageant une extrémité).
@@ -555,6 +621,41 @@ function bestPathInComponent(edges: Edge[]): ChosenPath | null {
   return best;
 }
 
+// Extrait d'une composante plusieurs chemins : le meilleur, puis le meilleur des tronçons
+// restants (branches d'un réseau de sentiers), tant qu'ils couvrent du filaire nouveau.
+async function extractPathsInComponent(
+  component: Edge[],
+  tick: () => Promise<void>,
+): Promise<ChosenPath[]> {
+  const paths: ChosenPath[] = [];
+  const covered = new Set<number>();
+  const queue = [component];
+  const minExtraSamples = MIN_EXTRA_PATH_COVERAGE_METERS / SAMPLE_STEP_METERS;
+
+  while (queue.length > 0 && paths.length < MAX_PATHS_PER_COMPONENT) {
+    const current = queue.shift()!;
+    await tick();
+    const path = bestPathInComponent(current);
+    if (!path) continue;
+
+    const fresh = [...path.covered].filter((i) => !covered.has(i)).length;
+    const accepted =
+      path.length >= MIN_PATH_METERS &&
+      (paths.length === 0 ? path.covered.size > 0 : fresh >= minExtraSamples);
+    if (accepted) {
+      paths.push(path);
+      path.covered.forEach((i) => covered.add(i));
+    }
+
+    const used = new Set(path.edges.map((edge) => edge.candidate.cleabs));
+    const leftovers = current.filter(
+      (edge) => !used.has(edge.candidate.cleabs),
+    );
+    if (leftovers.length > 0) queue.push(...connectedComponents(leftovers));
+  }
+  return paths;
+}
+
 function orientedPath(step: Step): LineString {
   const coordinates = step.edge.edge.candidate.path.coordinates;
   return {
@@ -580,13 +681,23 @@ function toBdTopoSegment(step: Step): AssembledSegment {
 // Jonction des chemins d'une même voie et noms BD TOPO
 // ---------------------------------------------------------------------------
 
-function isSameVoie(a: AssembledLocalPath, b: AssembledLocalPath): boolean {
+function isSameVoie(
+  a: AssembledLocalPath,
+  b: AssembledLocalPath,
+  similarNames: Map<string, boolean>,
+): boolean {
   if (a.classement !== b.classement || a.numero !== b.numero) return false;
   if (!a.nom || !b.nom) return false;
-  return (
-    labelSimilarity(normalizeLabel(a.nom), normalizeLabel(b.nom)) >=
-    JOIN_NAME_SIMILARITY
-  );
+  // Les mêmes noms se recomparent à chaque tour de jonction : un calcul par paire de noms.
+  const key = `${a.nom}\u0000${b.nom}`;
+  let similar = similarNames.get(key);
+  if (similar === undefined) {
+    similar =
+      labelSimilarity(normalizeLabel(a.nom), normalizeLabel(b.nom)) >=
+      JOIN_NAME_SIMILARITY;
+    similarNames.set(key, similar);
+  }
+  return similar;
 }
 
 function reverseSegments(segments: AssembledSegment[]): AssembledSegment[] {
@@ -611,10 +722,11 @@ function lastPosition(segments: AssembledSegment[]): Position {
 // Relie par un segment manuel droit (≤ 200 m) les chemins d'une même voie (même
 // classement, même numéro, noms similaires à ≥ 80 %) séparés par un trou de la BD TOPO.
 // On relie toujours la paire d'extrémités la plus proche, jusqu'à épuisement.
-function joinPathsAcrossGaps(
+export function joinPathsAcrossGaps(
   paths: AssembledLocalPath[],
 ): AssembledLocalPath[] {
   const result = [...paths];
+  const similarNames = new Map<string, boolean>();
   for (;;) {
     let best: {
       i: number;
@@ -626,7 +738,7 @@ function joinPathsAcrossGaps(
 
     for (let i = 0; i < result.length; i++) {
       for (let j = i + 1; j < result.length; j++) {
-        if (!isSameVoie(result[i], result[j])) continue;
+        if (!isSameVoie(result[i], result[j], similarNames)) continue;
         const aEnds = [
           { atEnd: false, position: firstPosition(result[i].segments) },
           { atEnd: true, position: lastPosition(result[i].segments) },
@@ -752,16 +864,38 @@ async function assembleFromFragments(
         candidate,
         length: candidate.longueur,
         insideRatio: 1,
+        outsideStart: 0,
+        outsideEnd: 0,
         // Chaque tronçon compte pour un : le meilleur chemin est celui qui en enchaîne le plus.
         covered: new Set([selected.size]),
       });
     }
   }
 
-  const paths: AssembledLocalPath[] = [];
-  let remaining = [...selected.values()];
-  // Les branches écartées d'une composante repartent dans un tour suivant : aucun tronçon
-  // retenu n'est perdu.
+  const chains = await chainEdges(
+    [...selected.values()],
+    MIN_PATH_METERS,
+    tick,
+  );
+  return chains.map((chosen) => ({
+    key: `fragment:${chosen.steps[0].edge.edge.candidate.cleabs}`,
+    numero: null,
+    nom: null,
+    classement: LocalPathClassement.CHEMIN_RURAL,
+    segments: chosen.steps.map(toBdTopoSegment),
+  }));
+}
+
+// Enchaîne des tronçons en chemins : le plus long enchaînement de chaque composante, puis
+// celui des branches écartées, qui repartent dans un tour suivant (aucun tronçon retenu
+// n'est perdu). Les enchaînements plus courts que `minLength` sont ignorés.
+async function chainEdges(
+  edges: Edge[],
+  minLength: number,
+  tick: () => Promise<void>,
+): Promise<ChosenPath[]> {
+  const paths: ChosenPath[] = [];
+  let remaining = edges;
   while (remaining.length > 0) {
     const leftovers: Edge[] = [];
     for (const component of connectedComponents(remaining)) {
@@ -774,18 +908,67 @@ async function assembleFromFragments(
       leftovers.push(
         ...component.filter((edge) => !chosenCleabs.has(edge.candidate.cleabs)),
       );
-      if (chosen.length < MIN_PATH_METERS) continue;
-      paths.push({
-        key: `fragment:${chosen.steps[0].edge.edge.candidate.cleabs}`,
-        numero: null,
-        nom: null,
-        classement: LocalPathClassement.CHEMIN_RURAL,
-        segments: chosen.steps.map(toBdTopoSegment),
-      });
+      if (chosen.length >= minLength) paths.push(chosen);
     }
     remaining = leftovers;
   }
   return paths;
+}
+
+/**
+ * Segments des tronçons BD TOPO déjà sélectionnés (sans filaire cadastral), regroupés par
+ * composante connexe. Tous les tronçons sont conservés, sans segment de jonction : une voie
+ * peut être un réseau (embranchements) ou en plusieurs morceaux. Dans chaque composante, le
+ * plus long enchaînement vient en premier puis les branches, chacune orientée de proche en
+ * proche, pour que l'ordre des segments reste lisible.
+ */
+export async function groupTronconsByComponent(
+  troncons: BdTopoTronconCandidate[],
+): Promise<AssembledSegment[][]> {
+  // Chaque tronçon "couvre" autant d'échantillons que sa longueur : le premier enchaînement
+  // retenu est le plus long en mètres, pas celui qui compte le plus de tronçons.
+  let nextSample = 0;
+  const edges: Edge[] = troncons.map((candidate) => {
+    const samples = Math.max(
+      1,
+      Math.round(candidate.longueur / SAMPLE_STEP_METERS),
+    );
+    const covered = new Set<number>();
+    for (let i = 0; i < samples; i++) covered.add(nextSample++);
+    return {
+      candidate,
+      length: candidate.longueur,
+      insideRatio: 1,
+      outsideStart: 0,
+      outsideEnd: 0,
+      covered,
+    };
+  });
+  const tick = createYielder();
+  const components: AssembledSegment[][] = [];
+  for (const component of connectedComponents(edges)) {
+    const chains = await chainEdges(component, 0, tick);
+    components.push(
+      chains.flatMap((chosen) => chosen.steps.map(toBdTopoSegment)),
+    );
+  }
+  return components;
+}
+
+// Les chemins d'un même groupe cadastral (clé `groupe#i`) que la jonction n'a pas reliés
+// (trou > MAX_JOIN_METERS) forment une seule voie en plusieurs morceaux.
+function mergeVoieParts(paths: AssembledLocalPath[]): AssembledLocalPath[] {
+  const byKey = new Map<string, AssembledLocalPath>();
+  for (const path of paths) {
+    const key = path.key.replace(/#\d+$/, "");
+    const existing = byKey.get(key);
+    if (existing) {
+      existing.segments = [...existing.segments, ...path.segments];
+    } else {
+      byKey.set(key, { ...path, key });
+    }
+  }
+  return [...byKey.values()];
 }
 
 // ---------------------------------------------------------------------------
@@ -815,10 +998,14 @@ export async function assembleLocalPaths(
   const tick = createYielder();
   const assembled: AssembledLocalPath[] = [];
 
-  for (const group of groups) {
-    await new Promise<void>((resolve) => setTimeout(resolve, 0));
+  // Cale un groupe sur le graphe BD TOPO : chemins retenus, ou `null` si la voie n'est pas
+  // validée (couverture ou précision insuffisante).
+  const evaluate = async (
+    group: CadastralGroup,
+    allowPartial: boolean,
+  ): Promise<{ chosen: ChosenPath[]; couverture: number } | null> => {
     const samples = group.lines.flatMap(samplePath);
-    if (samples.length === 0) continue;
+    if (samples.length === 0) return null;
 
     const available = pool.filter(
       ({ candidate }) => !used.has(candidate.cleabs),
@@ -827,27 +1014,38 @@ export async function assembleLocalPaths(
     const admitted = analyzed.filter(
       (edge) => edge.insideRatio >= GRAPH_MIN_EDGE_INSIDE,
     );
-    if (admitted.length === 0) continue;
+    if (admitted.length === 0) return null;
     const edges = [...admitted, ...findBridges(admitted, analyzed)];
 
     const chosen: ChosenPath[] = [];
     for (const component of connectedComponents(edges)) {
-      await tick();
-      const path = bestPathInComponent(component);
-      if (path && path.covered.size > 0 && path.length >= MIN_PATH_METERS) {
-        chosen.push(path);
-      }
+      chosen.push(...(await extractPathsInComponent(component, tick)));
     }
-    if (chosen.length === 0) continue;
+    if (chosen.length === 0) return null;
 
     const covered = new Set<number>();
     for (const path of chosen) path.covered.forEach((i) => covered.add(i));
     const couverture = covered.size / samples.length;
-    const precision = precisionRatio(chosen.flatMap((path) => path.edges));
-    if (couverture < MIN_COVERAGE_RATIO || precision < MIN_COVERAGE_RATIO) {
-      continue;
+    const precision = precisionRatio(chosen);
+    const complete = couverture >= MIN_COVERAGE_RATIO;
+    // Un libellé sans nom ni numéro n'est retenu qu'entièrement calé : partiel, ce n'est
+    // qu'un bout de chemin anonyme.
+    const named = group.numero !== null || group.nom !== null;
+    const insideMeters = chosen
+      .flatMap((path) => path.edges)
+      .reduce((sum, edge) => sum + edge.length * edge.insideRatio, 0);
+    const partial =
+      allowPartial && named && insideMeters >= PARTIAL_MIN_INSIDE_METERS;
+    if (precision < MIN_PRECISION_RATIO || (!complete && !partial)) {
+      return null;
     }
+    return { chosen, couverture };
+  };
 
+  const accept = (
+    group: CadastralGroup,
+    { chosen, couverture }: { chosen: ChosenPath[]; couverture: number },
+  ) => {
     chosen.forEach((path, index) => {
       for (const step of path.steps) {
         used.add(step.edge.edge.candidate.cleabs);
@@ -861,6 +1059,32 @@ export async function assembleLocalPaths(
         couverture,
       });
     });
+  };
+
+  // Deux passes : les voies entièrement calées d'abord, puis les calages partiels, pour
+  // qu'une voie partielle ne prive pas de ses tronçons une voie qui se cale entièrement.
+  let pending = groups;
+  for (const allowPartial of [false, true]) {
+    const failed: CadastralGroup[] = [];
+    for (const group of pending) {
+      await new Promise<void>((resolve) => setTimeout(resolve, 0));
+      const result = await evaluate(group, allowPartial);
+      if (result) {
+        accept(group, result);
+        continue;
+      }
+      // Les variantes d'écriture réunies peuvent échouer ensemble (l'une sans BD TOPO en
+      // face fait chuter la couverture) alors que l'autre se cale seule.
+      const failedVariants: CadastralGroup[] = [];
+      for (const variant of group.variants ?? []) {
+        const variantResult = await evaluate(variant, allowPartial);
+        if (variantResult) accept(variant, variantResult);
+        else failedVariants.push(variant);
+      }
+      const anyVariant = failedVariants.length < (group.variants?.length ?? 0);
+      failed.push(...(anyVariant ? failedVariants : [group]));
+    }
+    pending = failed;
   }
   assembled.push(
     ...(await assembleFromFragments(
@@ -869,5 +1093,8 @@ export async function assembleLocalPaths(
       tick,
     )),
   );
-  return fillMissingNamesFromBdTopo(joinPathsAcrossGaps(assembled), candidates);
+  return fillMissingNamesFromBdTopo(
+    mergeVoieParts(joinPathsAcrossGaps(assembled)),
+    candidates,
+  );
 }

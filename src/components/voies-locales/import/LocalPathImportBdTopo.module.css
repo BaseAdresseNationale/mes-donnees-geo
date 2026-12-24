@@ -112,6 +112,7 @@
 
 .itemMeta {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.5rem;
   align-items: center;
   font-size: 0.75rem;
@@ -136,6 +137,15 @@
 .classementVoieCommunale {
   background: #e3e9ff;
   color: #0063cb;
+}
+
+.cadastreBadge {
+  padding: 0.0625rem 0.375rem;
+  border-radius: 999px;
+  background: #f7ebe5;
+  color: #695240;
+  font-size: 0.6875rem;
+  font-weight: 700;
 }
 
 .empty {
