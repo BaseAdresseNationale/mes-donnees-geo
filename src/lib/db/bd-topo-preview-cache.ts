@@ -29,12 +29,18 @@ function isStoredPreview(
   );
 }
 
+// Segments importés depuis une source externe, reconnaissables à leur `sourceRef`.
+export const IMPORTED_SOURCES: LocalPathSource[] = [
+  LocalPathSource.BD_TOPO,
+  LocalPathSource.CADASTRE,
+];
+
 function isPathAlreadyImported(
   path: AssembledLocalPathResponse,
   importedRefs: Set<string>,
 ): boolean {
   const refs = path.segments
-    .filter((segment) => segment.source === LocalPathSource.BD_TOPO)
+    .filter((segment) => IMPORTED_SOURCES.includes(segment.source))
     .map((segment) => segment.sourceRef)
     .filter((ref): ref is string => typeof ref === "string");
   return refs.length > 0 && refs.every((ref) => importedRefs.has(ref));
@@ -71,7 +77,7 @@ export async function getCachedBdTopoPreviewPaths(
   if (!job || !isStoredPreview(job.result)) return null;
   return markAlreadyImported(
     job.result,
-    await getImportedSourceRefs(codeInsee, LocalPathSource.BD_TOPO),
+    await getImportedSourceRefs(codeInsee, IMPORTED_SOURCES),
   );
 }
 
@@ -82,6 +88,6 @@ export async function refreshPreviewImportStatus(
   if (!isStoredPreview(result)) return result;
   return markAlreadyImported(
     result,
-    await getImportedSourceRefs(codeInsee, LocalPathSource.BD_TOPO),
+    await getImportedSourceRefs(codeInsee, IMPORTED_SOURCES),
   );
 }

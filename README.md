@@ -58,10 +58,12 @@ Le **registre** central charge dynamiquement les plugins activés pour la commun
 
 ### Plugin `voies-locales`
 
-Le plugin gère la CRUD des **voies locales** d'une commune. Un chemin est une
-chaîne ordonnée de **segments** contigus (modèle normalisé : 1 chemin → N
-segments) ; **chaque segment porte son propre tracé** (`LineString` GeoJSON) et
-ses propres attributs (revêtement, type, état…).
+Le plugin gère la CRUD des **voies locales** d'une commune. Un chemin est un
+ensemble ordonné de **segments** (modèle normalisé : 1 chemin → N segments) :
+le plus souvent une chaîne contiguë, mais aussi un réseau avec embranchements ou
+plusieurs morceaux disjoints (ex. une voie importée de la BD TOPO avec tous les
+tronçons qui portent son nom). **Chaque segment porte son propre tracé**
+(`LineString` GeoJSON) et ses propres attributs (revêtement, type, état…).
 
 Modèle métier :
 
@@ -76,7 +78,10 @@ Modèle métier :
   `Très mauvais`, défaut `Bon`) · `largeurMoyenne?` · `fermeALaCirculation?` ·
   `servitudes: LocalPathServitude[]` · `delimitation?` (`indéterminé` /
   `bornage` / `alignement individuel` / `plan d'alignement` / `plan parcellaire` /
-  `aucune`) · `source` (`manuel` / `bd_topo`) · `sourceRef?`
+  `aucune`) · `source` (`manuel` / `bd_topo` / `cadastre`) · `sourceRef?`
+  (cleabs BD TOPO, ou identifiant du libellé cadastral pour `cadastre` : tracé
+  repris du plan cadastral là où la BD TOPO manque, si OpenStreetMap confirme
+  l'existence du chemin — aucune donnée OSM n'est conservée)
 - champs base entity (`createdAt`, `updatedAt`, `deletedAt?`)
 
 Persistance :
@@ -128,6 +133,12 @@ enums, `nom` ≤ 200 caractères, coordonnées dans WGS84.
   fermeture à la circulation) se saisissent dans l'accordéon du formulaire
   (revêtement par défaut `Non revêtu`). La sauvegarde envoie la liste ordonnée
   des segments via l'API REST ci-dessus.
+- Un nouveau segment part d'une **extrémité libre** du chemin (extrémité de
+  segment qu'aucun autre segment ne rejoint, à 2 m près) : les deux bouts d'une
+  chaîne, chaque antenne d'un réseau, chaque bout d'un morceau. N'importe quel
+  segment peut être supprimé (le chemin peut alors devenir discontinu), et le
+  déplacement d'une extrémité est répercuté sur tous les segments qui la
+  partagent.
 
 ## Authentification
 

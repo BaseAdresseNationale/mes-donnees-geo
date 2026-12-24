@@ -77,6 +77,26 @@ describe("assembleLocalPathsCombined", () => {
     });
   });
 
+  it("complète par la géométrie une voie dont la BD TOPO ne nomme qu'une partie", async () => {
+    // Seul un tronçon porte le nom ; l'autre libellé de la voie longe un chemin sans nom.
+    const ailleurs = troncon("AILLEURS", [
+      [5.62, 45.46],
+      [5.6213, 45.46],
+    ]);
+
+    const paths = await assembleLocalPathsCombined(
+      [named, ailleurs],
+      [cadastral[0], label(null, "Chemin des Clos", ailleurs.path.coordinates)],
+    );
+
+    expect(
+      paths.map((path) => [
+        path.key,
+        path.segments.map((segment) => segment.sourceRef),
+      ]),
+    ).toEqual([["CHEMIN_RURAL|3", ["NOMME", "AILLEURS"]]]);
+  });
+
   it("ne donne pas à la géométrie un tronçon déjà pris par le nom", async () => {
     // Le filaire sans nom longe aussi le tronçon nommé : il ne doit pas le reprendre.
     const paths = await assembleLocalPathsCombined(

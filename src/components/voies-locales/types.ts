@@ -144,4 +144,5 @@ export const CLASSEMENT_COLORS: Record<LocalPathClassement, string> = {
 export const SOURCE_LABELS: Record<LocalPathSource, string> = {
   MANUEL: "Saisie manuelle",
   BD_TOPO: "Import BD TOPO",
+  CADASTRE: "Import cadastre",
 };

@@ -9,12 +9,10 @@ import {
 } from "./voies-locales";
 import { assembleForCommune } from "@/lib/geo/bd-topo-import";
 import type { AssembledLocalPath } from "@/lib/geo/local-path-cadastre-matching";
-import {
-  LocalPathEtat,
-  LocalPathSource,
-} from "@/components/voies-locales/types";
+import { LocalPathEtat } from "@/components/voies-locales/types";
 import type { AssembledLocalPathResponse } from "@/components/voies-locales/import/types";
 import {
+  IMPORTED_SOURCES,
   getCachedBdTopoPreviewPaths,
   markAlreadyImported,
   refreshPreviewImportStatus,
@@ -118,7 +116,7 @@ async function computePreviewPaths(
 ): Promise<AssembledLocalPathResponse[]> {
   const [assembled, importedRefs] = await Promise.all([
     assembleForCommune(codeInsee),
-    getImportedSourceRefs(codeInsee, LocalPathSource.BD_TOPO),
+    getImportedSourceRefs(codeInsee, IMPORTED_SOURCES),
   ]);
   return markAlreadyImported(toPreviewResponse(assembled), importedRefs);
 }

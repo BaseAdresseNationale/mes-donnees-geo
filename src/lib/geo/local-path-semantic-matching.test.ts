@@ -1,4 +1,6 @@
 import { describe, expect, it } from "@jest/globals";
+import { lineString } from "@turf/helpers";
+import turfLength from "@turf/length";
 import type { Position } from "geojson";
 import {
   LocalPathClassement,
@@ -41,7 +43,7 @@ const troncon = (
   nature: "Chemin",
   nomVoie: names[0] ?? null,
   names,
-  longueur: 80,
+  longueur: turfLength(lineString([from, to]), { units: "meters" }),
   path: { type: "LineString", coordinates: [from, to] },
   suggestedType: LocalPathType.CHEMIN,
   suggestedRevetement: LocalPathRevetement.NON_REVETU,
@@ -76,6 +78,30 @@ describe("buildCadastralEntries", () => {
     expect(entries.map((e) => [e.key, e.numero, e.occurrences])).toEqual([
       ["VOIE_COMMUNALE|217", 217, 3],
       ["CHEMIN_RURAL||cordon", null, 1],
+    ]);
+  });
+});
+
+describe("buildCadastralEntries (homonymes numérotés)", () => {
+  it("rattache un libellé sans numéro à la VC homonyme la plus proche", () => {
+    const entries = buildCadastralEntries([
+      cadastral(VOIE_COMMUNALE, 15, "Route de Bieully", [
+        [5.6, 45.46],
+        [5.601, 45.46],
+      ]),
+      cadastral(VOIE_COMMUNALE, 252, "Route de Bieully", [
+        [5.7, 45.46],
+        [5.701, 45.46],
+      ]),
+      cadastral(VOIE_COMMUNALE, null, "Route de Bieully", [
+        [5.7, 45.4601],
+        [5.701, 45.4601],
+      ]),
+    ]);
+
+    expect(entries.map((e) => [e.key, e.members])).toEqual([
+      ["VOIE_COMMUNALE|15", [0]],
+      ["VOIE_COMMUNALE|252", [1, 2]],
     ]);
   });
 });
@@ -149,6 +175,34 @@ describe("matchEntriesToTroncons", () => {
     });
   });
 
+  it("ne fusionne pas deux VC homonymes de numéros différents", () => {
+    const near15 = troncon(["Route de Bieully"], [5.6, 45.46], [5.601, 45.46]);
+    const near252 = troncon(["Route de Bieully"], [5.7, 45.46], [5.701, 45.46]);
+    const cadastralPaths = [
+      cadastral(VOIE_COMMUNALE, 15, "Route de Bieully", [
+        [5.6, 45.4601],
+        [5.601, 45.4601],
+      ]),
+      cadastral(VOIE_COMMUNALE, 252, "Route de Bieully", [
+        [5.7, 45.4601],
+        [5.701, 45.4601],
+      ]),
+    ];
+
+    const { matches } = matchEntriesToTroncons(
+      buildCadastralEntries(cadastralPaths),
+      [near252, near15],
+      cadastralPaths,
+    );
+
+    expect(
+      matches.map((m) => [m.entry.numero, m.troncons.map((t) => t.cleabs)]),
+    ).toEqual([
+      [15, [near15.cleabs]],
+      [252, [near252.cleabs]],
+    ]);
+  });
+
   it("tolère une faute de frappe et l'ordre inversé des mots", () => {
     const t = troncon(["CHE RURAL DE SOUX SAIX A QUINCY"]);
 
@@ -219,6 +273,67 @@ describe("assembleLocalPathsBySemantic", () => {
     ]);
     expect([...matchedIndexes]).toEqual([0]);
   });
+
+  it("garde tout le réseau d'une voie (embranchements, morceaux) sans segment de jonction", async () => {
+    // Route en T (tronc + antenne) et un morceau isolé à ~150 m, tous du même nom.
+    const tronc1 = troncon(["RTE D'ANGLAY"], [5.6, 45.46], [5.601, 45.46]);
+    const tronc2 = troncon(["RTE D'ANGLAY"], [5.601, 45.46], [5.602, 45.46]);
+    const antenne = troncon(["RTE D'ANGLAY"], [5.601, 45.46], [5.601, 45.4605]);
+    const morceau = troncon(["RTE D'ANGLAY"], [5.604, 45.46], [5.605, 45.46]);
+
+    const { paths } = await assembleLocalPathsBySemantic(
+      [tronc1, antenne, morceau, tronc2],
+      [
+        cadastral(VOIE_COMMUNALE, 25, "Route d'Anglay", [
+          [5.6, 45.46],
+          [5.605, 45.46],
+        ]),
+      ],
+    );
+
+    expect(paths).toHaveLength(1);
+    expect(paths[0].key).toBe("VOIE_COMMUNALE|25");
+    expect(paths[0].segments.map((s) => s.source)).not.toContain("MANUEL");
+    expect(paths[0].segments.map((s) => s.sourceRef).sort()).toEqual(
+      [tronc1, tronc2, antenne, morceau].map((t) => t.cleabs).sort(),
+    );
+    // Le plus long enchaînement (le tronc) vient en premier.
+    expect(
+      paths[0].segments
+        .slice(0, 2)
+        .map((s) => s.sourceRef)
+        .sort(),
+    ).toEqual([tronc1.cleabs, tronc2.cleabs].sort());
+  });
+
+  it("n'écarte que le morceau homonyme lointain, pas toute la voie", async () => {
+    const near = troncon(
+      ["CHE RURAL DIT DES CLOS"],
+      [5.6, 45.46],
+      [5.601, 45.46],
+    );
+    const branch = troncon(
+      ["CHE RURAL DIT DES CLOS"],
+      [5.601, 45.46],
+      [5.601, 45.464],
+    );
+    const far = troncon(["CHE RURAL DIT DES CLOS"], [5.6, 45.5], [5.601, 45.5]);
+
+    const { paths } = await assembleLocalPathsBySemantic(
+      [near, branch, far],
+      [
+        cadastral(CHEMIN_RURAL, null, "Chemin des Clos", [
+          [5.6, 45.46],
+          [5.601, 45.46],
+        ]),
+      ],
+    );
+
+    // L'antenne de ~440 m s'éloigne du libellé mais tient au tronçon proche : gardée.
+    expect(
+      paths.flatMap((p) => p.segments.map((s) => s.sourceRef)).sort(),
+    ).toEqual([near.cleabs, branch.cleabs].sort());
+  });
 });
 
 describe("prettifyBdTopoName", () => {
@@ -274,6 +389,23 @@ describe("assembleLocalPathsFromBdTopoNames", () => {
       [VOIE_COMMUNALE, 218, "Route de Serravaz"],
     ]);
     expect(paths[0].segments).toHaveLength(2);
+  });
+
+  it("regroupe les morceaux disjoints d'une même VC en une voie, sans segment de jonction", async () => {
+    const paths = await assembleLocalPathsFromBdTopoNames(
+      [
+        troncon(["VC 3"], [5.6, 45.46], [5.601, 45.46]),
+        troncon(["VC 3"], [5.61, 45.46], [5.611, 45.46]),
+      ],
+      [],
+      [],
+    );
+
+    expect(paths).toHaveLength(1);
+    expect(paths[0].segments.map((s) => s.source)).toEqual([
+      "BD_TOPO",
+      "BD_TOPO",
+    ]);
   });
 
   it("ne doublonne pas une voie déjà retenue (même nom ou même numéro)", async () => {

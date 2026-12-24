@@ -1,11 +1,11 @@
-import type { LineString } from "geojson";
+import type { LineString, Position } from "geojson";
 import { LocalPathClassement } from "@/generated/prisma/browser";
 import type { BdTopoTronconCandidate } from "./bd-topo";
 import {
-  chainTroncons,
   distanceToLines,
-  joinPathsAcrossGaps,
+  groupTronconsByComponent,
   labelSimilarity,
+  samplePath,
   type AssembledLocalPath,
   type AssembledSegment,
   type CadastralRuralPathGeometry,
@@ -29,6 +29,11 @@ const TOKEN_FUZZY_MIN_LENGTH = 4;
 // d'un libellé cadastral de la voie. Quelques dizaines de mètres suffisent pour un prolongement
 // de la même voie ; au-delà de ~250 m, ce sont en pratique des homonymes d'un autre hameau.
 const HOMONYM_MAX_METERS = 250;
+// Écart de score en deçà duquel plusieurs voies sont à égalité pour un tronçon (même nom) :
+// elles sont alors départagées par la proximité de leurs libellés cadastraux.
+const TIE_SCORE_MARGIN = 0.02;
+// Distance max entre un libellé cadastral et les tronçons de sa voie pour le considérer longé.
+const LABEL_COVERED_METERS = 15;
 const RURAL_TAG_BONUS = 0.05;
 const TYPE_BONUS = 0.03;
 
@@ -39,6 +44,8 @@ const ABBREVIATIONS: Record<string, string> = {
   imp: "impasse",
   mte: "montee",
   sent: "sentier",
+  st: "saint",
+  ste: "sainte",
 };
 // Abréviations trop courtes pour être sûres hors du premier mot ("R DU CRUZ").
 const LEADING_ABBREVIATIONS: Record<string, string> = {
@@ -169,6 +176,20 @@ export interface CadastralEntry {
   members: number[];
 }
 
+// Distance (m) d'une géométrie aux libellés cadastraux d'une voie (Infinity sans libellé).
+function distanceToLabels(
+  coordinates: Position[],
+  labels: LineString[],
+): number {
+  const usable = labels.filter((label) => label.coordinates.length >= 2);
+  if (usable.length === 0) return Infinity;
+  let best = Infinity;
+  for (const position of coordinates) {
+    best = Math.min(best, distanceToLines(position, usable));
+  }
+  return best;
+}
+
 interface EntryAccumulator {
   entry: CadastralEntry;
   nameCounts: Map<string, number>;
@@ -183,10 +204,10 @@ const coreKey = (core: string[]) => [...core].sort().join(" ");
  * nom ne sont pas exploitables sémantiquement.
  */
 export function buildCadastralEntries(
-  cadastralPaths: Pick<
+  cadastralPaths: (Pick<
     CadastralRuralPathGeometry,
     "classement" | "numero" | "nom" | "fragment"
-  >[],
+  > & { path?: LineString })[],
 ): CadastralEntry[] {
   const byKey = new Map<string, EntryAccumulator>();
 
@@ -230,13 +251,35 @@ export function buildCadastralEntries(
   }
   for (const { path, index } of usable.filter((p) => p.path.numero === null)) {
     const key = coreKey(analyzeName(path.nom!).core);
-    // Un nom déjà connu d'une voie numérotée du même classement lui est rattaché.
-    const numbered = [...byKey.values()].find(
+    // Un nom déjà connu d'une voie numérotée du même classement lui est rattaché. S'il est
+    // porté par plusieurs voies de numéros différents, il va à la plus proche ; sans
+    // géométrie pour trancher, il reste une voie à part.
+    const homonyms = [...byKey.values()].filter(
       (acc) =>
         acc.entry.numero !== null &&
         acc.entry.classement === path.classement &&
         acc.coreKeys.has(key),
     );
+    const labelsOf = (acc: EntryAccumulator) =>
+      acc.entry.members.flatMap((i) => {
+        const line = cadastralPaths[i].path;
+        return line ? [line] : [];
+      });
+    const numbered =
+      homonyms.length <= 1
+        ? homonyms[0]
+        : path.path
+          ? homonyms
+              .map((acc) => ({
+                acc,
+                distance: distanceToLabels(
+                  path.path!.coordinates,
+                  labelsOf(acc),
+                ),
+              }))
+              .sort((a, b) => a.distance - b.distance)
+              .find(({ distance }) => Number.isFinite(distance))?.acc
+          : undefined;
     accumulate(
       numbered ? numbered.entry.key : `${path.classement}||${key}`,
       path,
@@ -336,7 +379,18 @@ export interface SemanticMatching {
 export function matchEntriesToTroncons(
   entries: CadastralEntry[],
   troncons: BdTopoTronconCandidate[],
+  cadastralPaths: { path?: LineString }[] = [],
 ): SemanticMatching {
+  const labelsByEntry = new Map(
+    entries.map((entry) => [
+      entry.key,
+      entry.members.flatMap((i) => {
+        const line = cadastralPaths[i]?.path;
+        return line ? [line] : [];
+      }),
+    ]),
+  );
+
   const prepared: PreparedEntry[] = entries.map((entry) => ({
     entry,
     names: entry.noms.map(analyzeName).filter((info) => info.core.length > 0),
@@ -365,6 +419,9 @@ export function matchEntriesToTroncons(
     return pairings.get(key)!;
   };
 
+  // Chaque tronçon va à la voie qui lui ressemble le plus. Plusieurs voies à égalité (ex.
+  // VC 15 et VC 252 toutes deux "Route de Bieully") ne sont jamais fusionnées : le tronçon
+  // va à celle dont les libellés cadastraux sont les plus proches.
   const claims = new Map<
     string,
     { prepared: PreparedEntry; pairing: Pairing }
@@ -372,18 +429,37 @@ export function matchEntriesToTroncons(
   for (const troncon of troncons) {
     const names = (troncon.names ?? []).map(infoOf);
     if (names.length === 0) continue;
+    const pairings: { prepared: PreparedEntry; pairing: Pairing }[] = [];
     for (const candidate of prepared) {
       const matchableByNumero =
         candidate.entry.classement === LocalPathClassement.VOIE_COMMUNALE &&
         candidate.entry.numero !== null;
       if (candidate.names.length === 0 && !matchableByNumero) continue;
       const pairing = cachedPair(candidate, troncon.names ?? [], names);
-      if (!pairing) continue;
-      const current = claims.get(troncon.cleabs);
-      if (!current || pairing.score > current.pairing.score) {
-        claims.set(troncon.cleabs, { prepared: candidate, pairing });
-      }
+      if (pairing) pairings.push({ prepared: candidate, pairing });
     }
+    if (pairings.length === 0) continue;
+    const top = Math.max(...pairings.map(({ pairing }) => pairing.score));
+    const tied = pairings.filter(
+      ({ pairing }) => pairing.score >= top - TIE_SCORE_MARGIN,
+    );
+    const claim =
+      tied.length === 1
+        ? tied[0]
+        : tied
+            .map((candidate) => ({
+              candidate,
+              distance: distanceToLabels(
+                troncon.path.coordinates,
+                labelsByEntry.get(candidate.prepared.entry.key) ?? [],
+              ),
+            }))
+            .sort(
+              (a, b) =>
+                a.distance - b.distance ||
+                b.candidate.pairing.score - a.candidate.pairing.score,
+            )[0].candidate;
+    claims.set(troncon.cleabs, claim);
   }
 
   const byEntry = new Map<string, SemanticMatch>();
@@ -431,12 +507,20 @@ export interface SemanticAssembly {
   paths: AssembledLocalPath[];
   /** Indices des libellés cadastraux dont la voie a été retrouvée par son nom ou son numéro. */
   matchedIndexes: Set<number>;
+  /**
+   * Par clé de voie : indices des libellés cadastraux de la voie que ses tronçons ne
+   * longent pas (la BD TOPO ne porte le nom que sur une partie de la voie). Ils restent à
+   * caler sur la géométrie, au profit de la même voie.
+   */
+  uncoveredIndexes: Map<string, number[]>;
 }
 
 /**
  * Variante de `assembleLocalPaths` fondée sur les noms : même entrée (tronçons BD TOPO et
- * libellés cadastraux), mais le filaire cadastral n'est pas utilisé pour apparier. Il ne
- * sert qu'à écarter les tronçons homonymes situés loin de tout libellé de la voie.
+ * libellés cadastraux), mais le filaire cadastral n'est pas utilisé pour apparier. Une voie
+ * reprend tous les tronçons qui portent son nom (réseau avec embranchements, ou morceaux
+ * disjoints), sans segment de jonction. Le filaire ne sert qu'à écarter les morceaux
+ * homonymes situés loin de tout libellé de la voie.
  */
 export async function assembleLocalPathsBySemantic(
   candidates: BdTopoTronconCandidate[],
@@ -445,39 +529,55 @@ export async function assembleLocalPathsBySemantic(
   const { matches } = matchEntriesToTroncons(
     buildCadastralEntries(cadastralPaths),
     candidates,
+    cadastralPaths,
   );
 
   const paths: AssembledLocalPath[] = [];
   const matchedIndexes = new Set<number>();
+  const uncoveredIndexes = new Map<string, number[]>();
   for (const match of matches) {
     const labels = match.entry.members.map((i) => cadastralPaths[i].path);
-    const chains = (await chainTroncons(match.troncons)).filter((chain) =>
-      isNearLabels(chain, labels),
-    );
-    if (chains.length === 0) continue;
+    const segments = (await groupTronconsByComponent(match.troncons))
+      .filter((component) => isNearLabels(component, labels))
+      .flat();
+    if (segments.length === 0) continue;
 
     match.entry.members.forEach((i) => matchedIndexes.add(i));
-    const nom = match.entry.noms[0] ?? dominantTronconName(match.troncons);
-    chains.forEach((segments, index) => {
-      paths.push({
-        key:
-          chains.length > 1 ? `${match.entry.key}#${index}` : match.entry.key,
-        numero: match.entry.numero,
-        nom,
-        classement: match.entry.classement,
-        segments,
-      });
+    const uncovered = match.entry.members.filter(
+      (i) => !isLabelCovered(cadastralPaths[i].path, segments),
+    );
+    if (uncovered.length > 0) uncoveredIndexes.set(match.entry.key, uncovered);
+    paths.push({
+      key: match.entry.key,
+      numero: match.entry.numero,
+      nom: match.entry.noms[0] ?? dominantTronconName(match.troncons),
+      classement: match.entry.classement,
+      segments,
     });
   }
-  return { paths, matchedIndexes };
+  return { paths, matchedIndexes, uncoveredIndexes };
+}
+
+// Un libellé est couvert si la majorité de son tracé longe les segments retenus.
+function isLabelCovered(
+  label: LineString,
+  segments: AssembledSegment[],
+): boolean {
+  const samples = samplePath(label);
+  if (samples.length === 0) return true;
+  const lines = segments.map((segment) => segment.path);
+  const near = samples.filter(
+    (sample) => distanceToLines(sample, lines) <= LABEL_COVERED_METERS,
+  ).length;
+  return near / samples.length >= 0.5;
 }
 
 // Une voie homonyme d'un autre hameau n'a aucun libellé de la voie à proximité.
 function isNearLabels(
-  chain: AssembledSegment[],
+  component: AssembledSegment[],
   labels: LineString[],
 ): boolean {
-  return chain.some((segment) =>
+  return component.some((segment) =>
     segment.path.coordinates.some(
       (position) => distanceToLines(position, labels) <= HOMONYM_MAX_METERS,
     ),
@@ -656,18 +756,10 @@ export async function assembleLocalPathsFromBdTopoNames(
       : identity;
     const key = cadastral ? `${cadastral.key}~bdtopo` : groupKey;
 
-    const chains = joinPathsAcrossGaps(
-      (await chainTroncons(troncons)).map((segments) => ({
-        key,
-        ...voie,
-        segments,
-      })),
-    );
-    chains.forEach((path, index) => {
-      paths.push({
-        ...path,
-        key: uniqueKey(chains.length > 1 ? `${key}#${index}` : key),
-      });
+    paths.push({
+      key: uniqueKey(key),
+      ...voie,
+      segments: (await groupTronconsByComponent(troncons)).flat(),
     });
   }
   return paths;

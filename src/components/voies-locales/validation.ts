@@ -12,7 +12,10 @@ import {
 export interface LocalPathSegmentInput {
   path: GeoJSON.LineString;
   source: LocalPathSource;
-  /** Cleabs BD TOPO séparées par des virgules (segment manuel aimanté). */
+  /**
+   * Cleabs BD TOPO séparées par des virgules (segment BD TOPO ou manuel aimanté), ou
+   * identifiant du libellé cadastral (segment cadastre).
+   */
   sourceRef: string | null;
   type: LocalPathType;
   revetement: LocalPathRevetement;
@@ -35,12 +38,10 @@ export interface LocalPathInput {
 }
 
 export type ValidationResult =
-  | { ok: true; data: LocalPathInput }
-  | { ok: false; error: string };
+  { ok: true; data: LocalPathInput } | { ok: false; error: string };
 
 type SegmentValidationResult =
-  | { ok: true; data: LocalPathSegmentInput }
-  | { ok: false; error: string };
+  { ok: true; data: LocalPathSegmentInput } | { ok: false; error: string };
 
 const CLASSEMENT_VALUES = new Set<string>(Object.values(LocalPathClassement));
 const TYPE_VALUES = new Set<string>(Object.values(LocalPathType));
@@ -58,7 +59,8 @@ const NAME_MAX_LENGTH = 200;
 const COMMENTAIRE_MAX_LENGTH = 2000;
 const SOURCE_VALUES = new Set<string>(Object.values(LocalPathSource));
 const SOURCE_REF_MAX_LENGTH = 2000;
-const SOURCE_REF_PATTERN = /^[A-Za-z0-9]{1,64}(,[A-Za-z0-9]{1,64})*$/;
+// Cleabs BD TOPO ("TRONROUT0000…") ou identifiant de libellé cadastral ("Objet_1437565").
+const SOURCE_REF_PATTERN = /^[A-Za-z0-9_-]{1,64}(,[A-Za-z0-9_-]{1,64})*$/;
 
 function isIsoDate(v: unknown): v is string {
   if (typeof v !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return false;

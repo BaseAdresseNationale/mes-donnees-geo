@@ -303,11 +303,11 @@ export async function softDeleteLocalPath(
 /** Références externes (ex. cleabs BD TOPO) déjà importées et non supprimées pour cette commune/source. */
 export async function getImportedSourceRefs(
   codeCommune: string,
-  source: LocalPathSource,
+  source: LocalPathSource | LocalPathSource[],
 ): Promise<Set<string>> {
   const rows = await prisma.localPathSegment.findMany({
     where: {
-      source,
+      source: Array.isArray(source) ? { in: source } : source,
       deletedAt: null,
       localPath: { codeInsee: codeCommune, deletedAt: null },
     },

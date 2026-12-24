@@ -20,7 +20,11 @@ import {
 import Link from "next/link";
 import MapContext from "@/contexts/MapContext";
 import type { AssembledLocalPathResponse } from "./types";
-import { CLASSEMENT_LABELS, LocalPathClassement } from "../types";
+import {
+  CLASSEMENT_LABELS,
+  LocalPathClassement,
+  LocalPathSource,
+} from "../types";
 import { LocalPathImportMap } from "./LocalPathImportMap";
 import {
   LeftPanelList,
@@ -65,6 +69,26 @@ export function pathLabel(path: AssembledLocalPathResponse): string {
   const classement = CLASSEMENT_LABELS[path.classement];
   if (path.numero != null) return `${classement} n°${path.numero}`;
   return `${classement} sans nom`;
+}
+
+// Part du tracé reprise du plan cadastral, faute de tronçon BD TOPO : à vérifier.
+function cadastreBadge(
+  path: AssembledLocalPathResponse,
+): { label: string; title: string } | null {
+  const isCadastre = (segment: { source: LocalPathSource }) =>
+    segment.source === LocalPathSource.CADASTRE;
+  if (!path.segments.some(isCadastre)) return null;
+  return path.segments.every(isCadastre)
+    ? {
+        label: "Tracé cadastral",
+        title:
+          "Aucun tronçon BD TOPO : le tracé est repris du cadastre, à vérifier",
+      }
+    : {
+        label: "Tracé cadastral partiel",
+        title:
+          "Une partie du tracé, absente de la BD TOPO, est reprise du cadastre : à vérifier",
+      };
 }
 
 const SORT_OPTIONS: LeftPanelSortOption<AssembledLocalPathResponse>[] = [
@@ -434,6 +458,10 @@ export function LocalPathImportBdTopo({
         coïncidant avec l&apos;habillage cadastral. Vous pourrez ensuite
         qualifier chaque voie importée (numéro, revêtement…) individuellement.
       </p>
+      <p className={styles.description}>
+        La mention « Tracé cadastral » signale un tracé absent de la BD TOPO et
+        repris, en tout ou partie, du cadastre : vérifiez-le en priorité.
+      </p>
       {report && (
         <p className={styles.report}>
           {plural(
@@ -518,32 +546,44 @@ export function LocalPathImportBdTopo({
           </div>
         </>
       }
-      renderItem={(p, ctx) => (
-        <label
-          className={styles.item}
-          onMouseEnter={ctx.onMouseEnter}
-          onMouseLeave={ctx.onMouseLeave}
-        >
-          <input type="checkbox" checked={ctx.selected} onChange={ctx.toggle} />
-          <span className={styles.itemBody}>
-            <span className={styles.itemTitle}>{pathLabel(p)}</span>
-            <span className={styles.itemMeta}>
-              <span
-                className={`${styles.classementBadge} ${CLASSEMENT_CLASS[p.classement]}`}
-                title={CLASSEMENT_LABELS[p.classement]}
-              >
-                {CLASSEMENT_ABBR[p.classement]}
-              </span>
-              <span>{formatLength(p.longueur)}</span>
-              {p.couverture != null && (
-                <span title="Part du filaire cadastral couverte par le tracé BD TOPO">
-                  {Math.round(p.couverture * 100)} %
+      renderItem={(p, ctx) => {
+        const cadastre = cadastreBadge(p);
+        return (
+          <label
+            className={styles.item}
+            onMouseEnter={ctx.onMouseEnter}
+            onMouseLeave={ctx.onMouseLeave}
+          >
+            <input
+              type="checkbox"
+              checked={ctx.selected}
+              onChange={ctx.toggle}
+            />
+            <span className={styles.itemBody}>
+              <span className={styles.itemTitle}>{pathLabel(p)}</span>
+              <span className={styles.itemMeta}>
+                <span
+                  className={`${styles.classementBadge} ${CLASSEMENT_CLASS[p.classement]}`}
+                  title={CLASSEMENT_LABELS[p.classement]}
+                >
+                  {CLASSEMENT_ABBR[p.classement]}
                 </span>
-              )}
+                <span>{formatLength(p.longueur)}</span>
+                {p.couverture != null && (
+                  <span title="Part du filaire cadastral couverte par le tracé BD TOPO">
+                    {Math.round(p.couverture * 100)} %
+                  </span>
+                )}
+                {cadastre && (
+                  <span className={styles.cadastreBadge} title={cadastre.title}>
+                    {cadastre.label}
+                  </span>
+                )}
+              </span>
             </span>
-          </span>
-        </label>
-      )}
+          </label>
+        );
+      }}
     />
   );
 }

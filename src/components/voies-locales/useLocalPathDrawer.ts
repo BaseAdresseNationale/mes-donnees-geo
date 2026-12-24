@@ -24,6 +24,7 @@ import type { LocalPath, LocalPathSegment } from "./types";
 import DrawContext from "@/contexts/DrawContext";
 import { keepSnappedCleabs, snapToBdTopo } from "./bd-topo-snap";
 import { createBdTopoRouter, type BdTopoRouter } from "./bd-topo-routing";
+import { freeEnds, metersBetween, type FreeEnd } from "./segment-graph";
 
 type CartesianPoint = { x: number; y: number };
 
@@ -142,25 +143,14 @@ export const MERGE_TOLERANCE_METERS = 15;
 const MSG_DRAW_START =
   "Cliquez sur la carte pour commencer à tracer le chemin, double-cliquez pour terminer le segment.";
 const MSG_DRAW_CONTINUE =
-  "Reprenez le tracé depuis une extrémité du chemin (surlignée), double-cliquez pour terminer le segment.";
+  "Reprenez le tracé depuis une extrémité libre du chemin (surlignée), double-cliquez pour terminer le segment.";
 const MSG_SELECT = "Cliquez-glissez un point du tracé pour ajuster le chemin.";
 const MSG_INVALID_SEGMENT =
-  "Le nouveau segment doit partir d'une extrémité du chemin existant.";
-const MSG_INVALID_DELETE =
-  "Seuls le premier et le dernier segment du chemin peuvent être supprimés.";
+  "Le nouveau segment doit partir d'une extrémité libre du chemin existant.";
 const MSG_MERGE_TOO_FAR = `Ce chemin est trop éloigné (> ${MERGE_TOLERANCE_METERS} m) pour être fusionné.`;
 const MSG_MERGE_SUCCESS =
   "Chemin fusionné : enregistrez pour valider la fusion.";
 const ERROR_MESSAGE_DURATION_MS = 3500;
-
-export function metersBetween(a: Position, b: Position): number {
-  const [lng1, lat1] = a;
-  const [lng2, lat2] = b;
-  const latRad = ((lat1 + lat2) / 2) * (Math.PI / 180);
-  const dx = (lng2 - lng1) * 111320 * Math.cos(latRad);
-  const dy = (lat2 - lat1) * 110540;
-  return Math.sqrt(dx * dx + dy * dy);
-}
 
 function isSamePoint(a: Position, b: Position): boolean {
   return metersBetween(a, b) <= SNAP_TOLERANCE_METERS;
@@ -204,54 +194,45 @@ function toLineStringFeature(
   };
 }
 
-// Calcule la chaîne obtenue en ajoutant un nouveau segment (fini ou en cours
-// de tracé) à l'une des deux extrémités de la chaîne existante — `null` si son
-// premier point ne correspond à aucune des deux (segment non contigu).
+// Extrémité libre du chemin la plus proche (≤ SNAP_TOLERANCE_METERS) d'un point.
+function freeEndAt(chain: Segment[], position: Position): FreeEnd | null {
+  let best: FreeEnd | null = null;
+  let bestDist = Infinity;
+  for (const end of freeEnds(chain, SNAP_TOLERANCE_METERS)) {
+    const dist = metersBetween(end.position, position);
+    if (dist <= SNAP_TOLERANCE_METERS && dist < bestDist) {
+      best = end;
+      bestDist = dist;
+    }
+  }
+  return best;
+}
+
+// Calcule le chemin obtenu en ajoutant un nouveau segment (fini ou en cours de
+// tracé) depuis une extrémité libre du chemin existant — `null` si son premier
+// point n'en touche aucune. Prolonger le début d'une chaîne garde l'ordre des
+// segments (insertion en tête, segment retourné) ; sinon le segment est ajouté
+// en fin de liste.
 function computeChainAfterAppend(
   chain: Segment[],
   id: string,
   coords: Position[],
   sourceRef: string | null,
 ): Segment[] | null {
-  if (chain.length === 0) {
-    return [
-      {
-        id,
-        ...DEFAULT_ATTRIBUTES,
-        coordinates: coords,
-        source: LocalPathSource.MANUEL,
-        sourceRef,
-      },
-    ];
+  const segment = (coordinates: Position[]): Segment => ({
+    id,
+    ...DEFAULT_ATTRIBUTES,
+    coordinates,
+    source: LocalPathSource.MANUEL,
+    sourceRef,
+  });
+  if (chain.length === 0) return [segment(coords)];
+  const end = freeEndAt(chain, coords[0]);
+  if (!end) return null;
+  if (end.index === 0 && end.atStart) {
+    return [segment([...coords].reverse()), ...chain];
   }
-  const chainStart = chain[0].coordinates[0];
-  const chainEnd = chain[chain.length - 1].coordinates.at(-1)!;
-  const newStart = coords[0];
-  if (isSamePoint(newStart, chainEnd)) {
-    return [
-      ...chain,
-      {
-        id,
-        ...DEFAULT_ATTRIBUTES,
-        coordinates: coords,
-        source: LocalPathSource.MANUEL,
-        sourceRef,
-      },
-    ];
-  }
-  if (isSamePoint(newStart, chainStart)) {
-    return [
-      {
-        id,
-        ...DEFAULT_ATTRIBUTES,
-        coordinates: [...coords].reverse(),
-        source: LocalPathSource.MANUEL,
-        sourceRef,
-      },
-      ...chain,
-    ];
-  }
-  return null;
+  return [...chain, segment(coords)];
 }
 
 export function useLocalPathDrawer(
@@ -457,38 +438,40 @@ export function useLocalPathDrawer(
       };
     });
 
-    // Un sommet aux extrémités d'un segment est partagé avec le segment voisin
-    // (chaîne contiguë) : on y propage le déplacement pour ne jamais créer de
-    // trou dans le chemin, même si le voisin n'est pas sélectionné.
-    const neighborUpdates: { id: string; coordinates: Position[] }[] = [];
-    for (let k = 0; k < next.length; k++) {
-      if (!changedIds.has(next[k].id)) continue;
-      const newStart = next[k].coordinates[0];
-      const newEnd = next[k].coordinates.at(-1)!;
-      if (k > 0) {
-        const left = next[k - 1];
-        if (!samePointExact(left.coordinates.at(-1)!, newStart)) {
-          const coords = [...left.coordinates];
-          coords[coords.length - 1] = newStart;
-          next[k - 1] = {
-            ...left,
+    // Une extrémité de segment est partagée avec les segments qui la rejoignent
+    // (voisin dans une chaîne, ou plusieurs à un embranchement) : on y propage
+    // le déplacement pour ne jamais créer de trou dans le chemin, même si ces
+    // segments ne sont pas sélectionnés.
+    const previous = new Map(segmentsRef.current.map((seg) => [seg.id, seg]));
+    const neighborUpdates = new Map<string, Position[]>();
+    for (const moved of next) {
+      if (!changedIds.has(moved.id)) continue;
+      const before = previous.get(moved.id)!;
+      const shifts = [
+        { from: before.coordinates[0], to: moved.coordinates[0] },
+        { from: before.coordinates.at(-1)!, to: moved.coordinates.at(-1)! },
+      ].filter(({ from, to }) => !samePointExact(from, to));
+      for (const { from, to } of shifts) {
+        for (let k = 0; k < next.length; k++) {
+          const other = next[k];
+          if (changedIds.has(other.id)) continue;
+          const coords = [...other.coordinates];
+          let touched = false;
+          if (isSamePoint(coords[0], from)) {
+            coords[0] = to;
+            touched = true;
+          }
+          if (isSamePoint(coords[coords.length - 1], from)) {
+            coords[coords.length - 1] = to;
+            touched = true;
+          }
+          if (!touched) continue;
+          next[k] = {
+            ...other,
             coordinates: coords,
             source: LocalPathSource.MANUEL,
           };
-          neighborUpdates.push({ id: left.id, coordinates: coords });
-        }
-      }
-      if (k < next.length - 1) {
-        const right = next[k + 1];
-        if (!samePointExact(right.coordinates[0], newEnd)) {
-          const coords = [...right.coordinates];
-          coords[0] = newEnd;
-          next[k + 1] = {
-            ...right,
-            coordinates: coords,
-            source: LocalPathSource.MANUEL,
-          };
-          neighborUpdates.push({ id: right.id, coordinates: coords });
+          neighborUpdates.set(other.id, coords);
         }
       }
     }
@@ -502,11 +485,11 @@ export function useLocalPathDrawer(
     flushSync(() => setSegments(next));
     segmentsRef.current = next;
 
-    for (const u of neighborUpdates) {
+    for (const [id, coordinates] of neighborUpdates) {
       try {
-        draw.updateFeatureGeometry(u.id, {
+        draw.updateFeatureGeometry(id, {
           type: "LineString",
-          coordinates: u.coordinates,
+          coordinates,
         });
       } catch {
         // ignore
@@ -545,13 +528,7 @@ export function useLocalPathDrawer(
 
       const chain = segmentsRef.current;
       if (chain.length > 0) {
-        const chainStart = chain[0].coordinates[0];
-        const chainEnd = chain[chain.length - 1].coordinates.at(-1)!;
-        const firstPoint = coords[0];
-        if (
-          !isSamePoint(firstPoint, chainStart) &&
-          !isSamePoint(firstPoint, chainEnd)
-        ) {
+        if (!freeEndAt(chain, coords[0])) {
           wipFeatureRef.current = false;
           setPreviewCoordinates(null);
           snappedRefsRef.current.clear();
@@ -750,10 +727,10 @@ export function useLocalPathDrawer(
               ) => {
                 const chain = segmentsRef.current;
                 if (context.currentCoordinate === 0 && chain.length > 0) {
-                  const candidates: Position[] = [
-                    chain[0].coordinates[0],
-                    chain[chain.length - 1].coordinates.at(-1)!,
-                  ];
+                  const candidates: Position[] = freeEnds(
+                    chain,
+                    SNAP_TOLERANCE_METERS,
+                  ).map((end) => end.position);
                   let best: Position | undefined;
                   let bestDist = Infinity;
                   for (const c of candidates) {
@@ -985,18 +962,22 @@ export function useLocalPathDrawer(
         if (wipFeatureRef.current) return;
         const chain = segmentsRef.current;
         if (chain.length === 0) return;
-        const chainStart = chain[0].coordinates[0];
-        const chainEnd = chain[chain.length - 1].coordinates.at(-1)!;
-        const startDist = pixelDistance(projectToPixel(chainStart), e.point);
-        const endDist = pixelDistance(projectToPixel(chainEnd), e.point);
-        const endpointDist = Math.min(startDist, endDist);
+        let nearestEnd: FreeEnd | null = null;
+        let endpointDist = Infinity;
+        for (const end of freeEnds(chain, SNAP_TOLERANCE_METERS)) {
+          const dist = pixelDistance(projectToPixel(end.position), e.point);
+          if (dist < endpointDist) {
+            endpointDist = dist;
+            nearestEnd = end;
+          }
+        }
         let target: DrawMode | null = null;
-        if (endpointDist <= SNAP_PIXEL_DISTANCE) {
+        if (nearestEnd && endpointDist <= SNAP_PIXEL_DISTANCE) {
           if (e.originalEvent.button !== 0) return;
-          beginEndpointPress(
-            (startDist <= endDist ? chain[0] : chain[chain.length - 1]).id,
-            { x: e.originalEvent.clientX, y: e.originalEvent.clientY },
-          );
+          beginEndpointPress(chain[nearestEnd.index].id, {
+            x: e.originalEvent.clientX,
+            y: e.originalEvent.clientY,
+          });
           return;
         } else if (
           chain.some(
@@ -1108,26 +1089,20 @@ export function useLocalPathDrawer(
     [],
   );
 
+  // N'importe quel segment peut être retiré : le chemin peut alors compter
+  // plusieurs morceaux, chacun prolongeable depuis ses extrémités libres.
   const removeSegment = useCallback(
     (id: string) => {
-      const chain = segmentsRef.current;
-      const idx = chain.findIndex((s) => s.id === id);
-      if (idx === -1) return;
-      const isOuterSegment = idx === 0 || idx === chain.length - 1;
-      if (!isOuterSegment) {
-        showTemporaryError(MSG_INVALID_DELETE);
-        return;
-      }
+      if (!segmentsRef.current.some((s) => s.id === id)) return;
       if (selectedIdRef.current === id) {
         selectSegment(null);
       }
       drawRef.current?.removeFeatures([id]);
       setSegments((prev) => prev.filter((s) => s.id !== id));
     },
-    [showTemporaryError, selectSegment],
+    [selectSegment],
   );
 
-  // Pas de contrôle d'extrémité ici : l'appelant garantit une sélection contiguë en bout de chaîne.
   const removeSegments = useCallback(
     (ids: string[]) => {
       const idSet = new Set(ids);
@@ -1140,48 +1115,14 @@ export function useLocalPathDrawer(
     [selectSegment],
   );
 
-  // Fusionne un autre chemin (LocalPath) dans la chaîne en cours : ses segments
-  // deviennent des segments du chemin édité, accolés à l'extrémité la plus
-  // proche. Un éventuel petit écart entre les deux tracés est comblé en
-  // amenant le point de jonction exactement au contact (pas de trou).
+  // Fusionne un autre chemin (LocalPath) dans le chemin en cours : ses segments
+  // deviennent des segments du chemin édité, accolés par la paire d'extrémités
+  // libres la plus proche. Un éventuel petit écart entre les deux tracés est
+  // comblé en amenant le point de jonction exactement au contact (pas de trou).
   const mergePath = useCallback(
     (otherPath: LocalPath) => {
       const chain = segmentsRef.current;
       if (chain.length === 0 || otherPath.segments.length === 0) return;
-
-      const chainStart = chain[0].coordinates[0];
-      const chainEnd = chain[chain.length - 1].coordinates.at(-1)!;
-      const otherStart = otherPath.segments[0].path.coordinates[0];
-      const otherEnd = otherPath.segments.at(-1)!.path.coordinates.at(-1)!;
-
-      const candidates = [
-        {
-          dist: metersBetween(chainEnd, otherStart),
-          place: "append" as const,
-          reverse: false,
-        },
-        {
-          dist: metersBetween(chainEnd, otherEnd),
-          place: "append" as const,
-          reverse: true,
-        },
-        {
-          dist: metersBetween(chainStart, otherEnd),
-          place: "prepend" as const,
-          reverse: false,
-        },
-        {
-          dist: metersBetween(chainStart, otherStart),
-          place: "prepend" as const,
-          reverse: true,
-        },
-      ];
-      const best = candidates.reduce((a, b) => (b.dist < a.dist ? b : a));
-
-      if (best.dist > MERGE_TOLERANCE_METERS) {
-        showTemporaryError(MSG_MERGE_TOO_FAR);
-        return;
-      }
 
       let toAdd: Segment[] = otherPath.segments.map((s) => ({
         id: s.id,
@@ -1196,33 +1137,52 @@ export function useLocalPathDrawer(
         servitudes: s.servitudes ?? [],
         delimitation: s.delimitation ?? null,
       }));
-      if (best.reverse) {
+
+      let best: { mine: FreeEnd; theirs: FreeEnd; dist: number } | null = null;
+      for (const mine of freeEnds(chain, SNAP_TOLERANCE_METERS)) {
+        for (const theirs of freeEnds(toAdd, SNAP_TOLERANCE_METERS)) {
+          const dist = metersBetween(mine.position, theirs.position);
+          if (!best || dist < best.dist) best = { mine, theirs, dist };
+        }
+      }
+      if (!best || best.dist > MERGE_TOLERANCE_METERS) {
+        showTemporaryError(MSG_MERGE_TOO_FAR);
+        return;
+      }
+
+      // Début de chaîne prolongé : l'autre chemin passe devant, sa jonction en
+      // dernier ; sinon il passe derrière, sa jonction en premier. On retourne
+      // l'autre chemin quand sa jonction est à l'opposé de la place voulue.
+      const prepend = best.mine.index === 0 && best.mine.atStart;
+      const junctionIsHead = best.theirs.index === 0 && best.theirs.atStart;
+      const junctionIsTail =
+        best.theirs.index === toAdd.length - 1 && !best.theirs.atStart;
+      let junction = { index: best.theirs.index, atStart: best.theirs.atStart };
+      if ((prepend && junctionIsHead) || (!prepend && junctionIsTail)) {
         toAdd = [...toAdd]
           .reverse()
           .map((s) => ({ ...s, coordinates: [...s.coordinates].reverse() }));
+        junction = {
+          index: toAdd.length - 1 - junction.index,
+          atStart: !junction.atStart,
+        };
       }
 
       // Snap : remplace le point de jonction pour supprimer tout écart résiduel.
-      if (best.place === "append") {
-        toAdd[0] = {
-          ...toAdd[0],
-          source: LocalPathSource.MANUEL,
-          coordinates: [chainEnd, ...toAdd[0].coordinates.slice(1)],
-        };
-      } else {
-        const lastIdx = toAdd.length - 1;
-        toAdd[lastIdx] = {
-          ...toAdd[lastIdx],
-          source: LocalPathSource.MANUEL,
-          coordinates: [...toAdd[lastIdx].coordinates.slice(0, -1), chainStart],
-        };
-      }
+      const joined = toAdd[junction.index];
+      toAdd[junction.index] = {
+        ...joined,
+        source: LocalPathSource.MANUEL,
+        coordinates: junction.atStart
+          ? [best.mine.position, ...joined.coordinates.slice(1)]
+          : [...joined.coordinates.slice(0, -1), best.mine.position],
+      };
 
       drawRef.current?.addFeatures(
         toAdd.map((s) => toLineStringFeature(s.id, s.coordinates)),
       );
       setSegments((prev) =>
-        best.place === "append" ? [...prev, ...toAdd] : [...toAdd, ...prev],
+        prepend ? [...toAdd, ...prev] : [...prev, ...toAdd],
       );
       setMergedPathIds((prev) => [...prev, otherPath.id]);
       showTemporaryError(MSG_MERGE_SUCCESS);

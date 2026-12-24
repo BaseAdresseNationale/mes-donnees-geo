@@ -51,7 +51,7 @@ describe("assembleLocalPaths (commune 30228)", () => {
   });
 
   it("reconstitue les voies de la commune", () => {
-    expect(paths).toHaveLength(33);
+    expect(paths).toHaveLength(41);
   });
 
   it("donne une clé unique à chaque voie", () => {
@@ -118,7 +118,9 @@ describe("assembleLocalPaths (commune 30228)", () => {
     }
   });
 
-  it("produit des chaînes de segments contiguës", () => {
+  it("ne laisse séparés que des morceaux distants de plus de 200 m", () => {
+    // Entre deux segments consécutifs non contigus commence un autre morceau de la voie :
+    // à moins de 200 m, la jonction l'aurait relié.
     const ruptures = paths.flatMap((path) =>
       path.segments.slice(1).flatMap((segment, index) => {
         const previous = path.segments[index].path.coordinates;
@@ -126,7 +128,9 @@ describe("assembleLocalPaths (commune 30228)", () => {
           previous[previous.length - 1],
           segment.path.coordinates[0],
         ]);
-        return gap < 2 ? [] : [`${path.key} (segment ${index + 1})`];
+        return gap >= 2 && gap <= 200
+          ? [`${path.key} (segment ${index + 1}, ${Math.round(gap)} m)`]
+          : [];
       }),
     );
 
@@ -143,12 +147,11 @@ describe("assembleLocalPaths (commune 30228)", () => {
     expect(new Set(refs).size).toBe(refs.length);
   });
 
-  it("ne retient que des voies couvrant au moins 80 % du filaire cadastral", () => {
-    const peuCouvertes = paths
-      .filter((path) => (path.couverture ?? 0) < 0.8)
-      .map((path) => path.key);
+  it("indique la couverture des voies calées partiellement", () => {
+    const partielles = paths.filter((path) => (path.couverture ?? 1) < 0.8);
 
-    expect(peuCouvertes).toEqual([]);
+    expect(partielles.length).toBeGreaterThan(0);
+    expect(partielles.every((path) => (path.couverture ?? 0) > 0)).toBe(true);
   });
 
   it("complète les noms manquants avec ceux de la BD TOPO", () => {
@@ -284,5 +287,141 @@ describe("assembleLocalPaths (libellé partiel et réseau ramifié)", () => {
       .flatMap((path) => path.segments.map((segment) => segment.sourceRef))
       .filter(Boolean);
     expect(refs.sort()).toEqual(["EST", "NORD", "OUEST"]);
+  });
+});
+
+describe("assembleLocalPaths (variantes d'écriture d'un même nom)", () => {
+  it("réunit « St Denis » et « Saint-Denis » pour caler un tronçon qu'ils se partagent", async () => {
+    const coordinates: Position[] = [
+      [5.6, 45.46],
+      [5.609, 45.46],
+    ];
+    const sentier: BdTopoTronconCandidate = {
+      cleabs: "SENTIER",
+      nature: "Sentier",
+      nomVoie: null,
+      longueur: segmentLength(coordinates),
+      path: { type: "LineString", coordinates },
+      suggestedType: LocalPathType.SENTIER,
+      suggestedRevetement: LocalPathRevetement.NON_REVETU,
+      suggestedLargeurMoyenne: null,
+    };
+    const label = (nom: string, from: number, to: number) => ({
+      path: {
+        type: "LineString" as const,
+        coordinates: [
+          [from, 45.46],
+          [to, 45.46],
+        ],
+      },
+      numero: null,
+      nom,
+      libelle: `Chemin rural ${nom}`,
+      classement: LocalPathClassement.CHEMIN_RURAL,
+    });
+
+    // Le libellé « Saint-Denis » couvre le milieu du sentier, « St Denis » ses deux bouts.
+    const paths = await assembleLocalPaths(
+      [sentier],
+      [
+        label("Chemin de Messy à St Denis", 5.6, 5.603),
+        label("Chemin de Messy à Saint-Denis", 5.603, 5.606),
+        label("Chemin de Messy à St Denis", 5.606, 5.609),
+      ],
+    );
+
+    expect(paths.map((path) => path.segments.map((s) => s.sourceRef))).toEqual([
+      ["SENTIER"],
+    ]);
+  });
+
+  it("cale seule une variante quand la réunion des variantes n'est pas validée", async () => {
+    const coordinates: Position[] = [
+      [5.6, 45.46],
+      [5.603, 45.46],
+    ];
+    const chemin: BdTopoTronconCandidate = {
+      cleabs: "CHEMIN",
+      nature: "Chemin",
+      nomVoie: null,
+      longueur: segmentLength(coordinates),
+      path: { type: "LineString", coordinates },
+      suggestedType: LocalPathType.CHEMIN,
+      suggestedRevetement: LocalPathRevetement.NON_REVETU,
+      suggestedLargeurMoyenne: null,
+    };
+    const label = (nom: string, lat: number) => ({
+      path: {
+        type: "LineString" as const,
+        coordinates: [
+          [5.6, lat],
+          [5.603, lat],
+        ],
+      },
+      numero: null,
+      nom,
+      libelle: `Chemin rural ${nom}`,
+      classement: LocalPathClassement.CHEMIN_RURAL,
+    });
+
+    // « d'en bas » n'a aucun tronçon en face : réunies, les deux variantes sont couvertes à 50 %.
+    const paths = await assembleLocalPaths(
+      [chemin],
+      [
+        label("Chemin de Vérage d'en-bas", 45.46),
+        label("Chemin de Vérage d'en bas", 45.47),
+      ],
+    );
+
+    expect(paths.map((path) => [path.nom, path.segments.length])).toEqual([
+      ["Chemin de Vérage d'en-bas", 1],
+    ]);
+  });
+});
+
+describe("assembleLocalPaths (calage partiel)", () => {
+  const chemin = (cleabs: string, from: number, to: number) => {
+    const coordinates: Position[] = [
+      [from, 45.46],
+      [to, 45.46],
+    ];
+    return {
+      cleabs,
+      nature: "Chemin",
+      nomVoie: null,
+      longueur: segmentLength(coordinates),
+      path: { type: "LineString" as const, coordinates },
+      suggestedType: LocalPathType.CHEMIN,
+      suggestedRevetement: LocalPathRevetement.NON_REVETU,
+      suggestedLargeurMoyenne: null,
+    };
+  };
+  // Libellé d'environ 1 km : seule une partie a un tronçon BD TOPO en face.
+  const label = {
+    path: {
+      type: "LineString" as const,
+      coordinates: [
+        [5.6, 45.46],
+        [5.613, 45.46],
+      ],
+    },
+    numero: null,
+    nom: "Chemin des Brans",
+    libelle: "Chemin rural des Brans",
+    classement: LocalPathClassement.CHEMIN_RURAL,
+  };
+
+  it("retient un tracé fidèle qui ne couvre qu'une partie du libellé", async () => {
+    const paths = await assembleLocalPaths([chemin("C", 5.6, 5.604)], [label]);
+
+    expect(paths).toHaveLength(1);
+    expect(paths[0].couverture).toBeGreaterThan(0.25);
+    expect(paths[0].couverture).toBeLessThan(0.4);
+  });
+
+  it("ignore un recouvrement de moins de 100 m", async () => {
+    const paths = await assembleLocalPaths([chemin("C", 5.6, 5.601)], [label]);
+
+    expect(paths).toEqual([]);
   });
 });
