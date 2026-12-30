@@ -91,6 +91,22 @@ function cadastreBadge(
       };
 }
 
+// Une voie communale ou un chemin rural n'est pas censé suivre une route départementale.
+function majorAxisBadge({
+  grandAxe,
+}: AssembledLocalPathResponse): { label: string; title: string } | null {
+  if (!grandAxe) return null;
+  const { numeros, longueur } = grandAxe;
+  const axe =
+    numeros.length > 0
+      ? `la ${numeros.join(" et la ")}`
+      : "une route départementale";
+  return {
+    label: `Suit ${axe}`,
+    title: `${formatLength(longueur)} de cette voie suivent ${axe} selon la BD TOPO : vérifiez son classement`,
+  };
+}
+
 const SORT_OPTIONS: LeftPanelSortOption<AssembledLocalPathResponse>[] = [
   {
     key: "nom-asc",
@@ -184,6 +200,7 @@ export function LocalPathImportBdTopo({
   );
 
   const [paths, setPaths] = useState<AssembledLocalPathResponse[] | null>(null);
+  const [osmUnavailable, setOsmUnavailable] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [importError, setImportError] = useState<string | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -287,12 +304,15 @@ export function LocalPathImportBdTopo({
     loadBdTopoPreview(controller.signal, (previewId, count) => {
       notifyPreviewSuccess(previewId, count);
     })
-      .then((data) => {
+      .then((preview) => {
         if (controller.signal.aborted) return;
-        setPaths(data);
+        setPaths(preview.paths);
+        setOsmUnavailable(preview.osmUnavailable);
         // Tous les chemins proposés ont matché le cadastre : ils sont présélectionnés.
         setSelected(
-          new Set(data.filter((p) => !p.alreadyImported).map((p) => p.key)),
+          new Set(
+            preview.paths.filter((p) => !p.alreadyImported).map((p) => p.key),
+          ),
         );
       })
       .catch((error: unknown) => {
@@ -461,7 +481,17 @@ export function LocalPathImportBdTopo({
       <p className={styles.description}>
         La mention « Tracé cadastral » signale un tracé absent de la BD TOPO et
         repris, en tout ou partie, du cadastre : vérifiez-le en priorité.
+        Vérifiez aussi le classement des voies signalées comme suivant une
+        départementale.
       </p>
+      {osmUnavailable && (
+        <p className={styles.warning} role="status">
+          Liste incomplète : OpenStreetMap n&apos;a pas répondu, les chemins
+          absents de la BD TOPO n&apos;ont pas pu être reconstitués. Vous pouvez
+          importer ces voies, ou recharger la page dans quelques minutes pour
+          obtenir la liste complète.
+        </p>
+      )}
       {report && (
         <p className={styles.report}>
           {plural(
@@ -548,6 +578,7 @@ export function LocalPathImportBdTopo({
       }
       renderItem={(p, ctx) => {
         const cadastre = cadastreBadge(p);
+        const majorAxis = majorAxisBadge(p);
         return (
           <label
             className={styles.item}
@@ -570,13 +601,21 @@ export function LocalPathImportBdTopo({
                 </span>
                 <span>{formatLength(p.longueur)}</span>
                 {p.couverture != null && (
-                  <span title="Part du filaire cadastral couverte par le tracé BD TOPO">
+                  <span title="Part du filaire cadastral suivie par le tracé">
                     {Math.round(p.couverture * 100)} %
                   </span>
                 )}
                 {cadastre && (
                   <span className={styles.cadastreBadge} title={cadastre.title}>
                     {cadastre.label}
+                  </span>
+                )}
+                {majorAxis && (
+                  <span
+                    className={styles.majorAxisBadge}
+                    title={majorAxis.title}
+                  >
+                    {majorAxis.label}
                   </span>
                 )}
               </span>

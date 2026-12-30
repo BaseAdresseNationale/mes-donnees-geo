@@ -8,9 +8,12 @@ import {
   getImportedSourceRefs,
 } from "./voies-locales";
 import { assembleForCommune } from "@/lib/geo/bd-topo-import";
-import type { AssembledLocalPath } from "@/lib/geo/local-path-cadastre-matching";
+import type { AssembledLocalPath } from "@/lib/geo/local-path-import/types";
 import { LocalPathEtat } from "@/components/voies-locales/types";
-import type { AssembledLocalPathResponse } from "@/components/voies-locales/import/types";
+import type {
+  AssembledLocalPathResponse,
+  LocalPathImportPreview,
+} from "@/components/voies-locales/import/types";
 import {
   IMPORTED_SOURCES,
   getCachedBdTopoPreviewPaths,
@@ -107,18 +110,22 @@ function toPreviewResponse(
       0,
     ),
     alreadyImported: false,
-    couverture: path.couverture ?? null,
+    couverture: path.couverture,
+    grandAxe: path.grandAxe,
   }));
 }
 
-async function computePreviewPaths(
+async function computePreview(
   codeInsee: string,
-): Promise<AssembledLocalPathResponse[]> {
-  const [assembled, importedRefs] = await Promise.all([
+): Promise<LocalPathImportPreview> {
+  const [{ paths, osmUnavailable }, importedRefs] = await Promise.all([
     assembleForCommune(codeInsee),
     getImportedSourceRefs(codeInsee, IMPORTED_SOURCES),
   ]);
-  return markAlreadyImported(toPreviewResponse(assembled), importedRefs);
+  return {
+    paths: markAlreadyImported(toPreviewResponse(paths), importedRefs),
+    osmUnavailable,
+  };
 }
 
 export async function runBdTopoPreviewJob(
@@ -126,7 +133,7 @@ export async function runBdTopoPreviewJob(
   codeInsee: string,
 ): Promise<void> {
   try {
-    const result = await computePreviewPaths(codeInsee);
+    const result = await computePreview(codeInsee);
     await prisma.bdTopoImportJob.updateMany({
       where: {
         id,
@@ -171,7 +178,7 @@ export async function runBdTopoImportJob(
     // L'aperçu déjà calculé (celui que l'utilisateur a vu) évite de tout reconstituer.
     const paths =
       (await getCachedBdTopoPreviewPaths(codeInsee)) ??
-      (await computePreviewPaths(codeInsee));
+      (await computePreview(codeInsee)).paths;
     const selectedKeys = new Set(keys);
     const inputs = paths
       .filter((path) => selectedKeys.has(path.key) && !path.alreadyImported)

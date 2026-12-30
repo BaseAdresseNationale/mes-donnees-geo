@@ -122,6 +122,25 @@ _et_ ré-appliquée côté serveur (defense in depth) : chaque segment est un
 `LineString` valide, `type`/`revetement`/`etat`/`servitudes`/`delimitation` dans les
 enums, `nom` ≤ 200 caractères, coordonnées dans WGS84.
 
+Import (`src/lib/geo/local-path-import/`) : la liste des voies est établie une fois à
+partir des libellés du plan cadastral (une voie par numéro, à défaut par nom ; un
+« Chemin rural » sans nom ni numéro est une voie anonyme, servie en dernier), puis
+chaque étape leur attribue ce que les précédentes n'ont pas trouvé :
+
+1. les tronçons BD TOPO qui portent leur nom ou leur numéro (`name-matching.ts`), sans
+   les dessertes (`branches.ts`) ;
+2. ceux qui longent leurs libellés restants (`geometry-matching.ts`) ;
+3. ceux que la BD TOPO nomme « chemin rural » ou « VC », quitte à créer une voie ;
+4. le tracé cadastral, là où OpenStreetMap confirme un chemin (`cadastre-tracing.ts`).
+
+Une voie qui change de nom en chemin reste entière, mais des noms différents que rien ne
+relie sur le terrain donnent des voies distinctes, même si le cadastre leur attribue le
+même numéro (`splitDistinctVoies`).
+
+Tous les seuils sont dans `settings.ts`. Une voie qui suit une départementale est
+gardée mais signalée. Si OpenStreetMap ne répond pas, l'étape 4 est sautée : l'écran
+prévient que la liste est incomplète et l'aperçu n'est pas conservé.
+
 Édition cartographique :
 
 - Le formulaire utilise **Terra Draw** (`terra-draw` +

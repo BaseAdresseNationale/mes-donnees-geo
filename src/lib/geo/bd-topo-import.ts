@@ -3,51 +3,56 @@ import type { LineString } from "geojson";
 import bbox from "@turf/bbox";
 import { BdTopoService } from "./bd-topo";
 import { CadastreService } from "./cadastre";
-import { assembleLocalPathsCombined } from "./local-path-assembly";
-import type { AssembledLocalPath } from "./local-path-cadastre-matching";
-import { OsmService, type Bbox } from "./osm";
+import { assembleLocalPaths } from "./local-path-import/assembly";
+import type { AssembledLocalPath } from "./local-path-import/types";
+import { OsmService } from "./osm";
 
 // Marge autour des libellés cadastraux pour la requête OSM (~100 m).
 const OSM_BBOX_MARGIN_DEGREES = 0.001;
 
-// OSM ne sert qu'à confirmer l'existence des chemins sans tronçon BD TOPO : s'il est
-// indisponible, l'import se fait sans cette étape.
-async function findOsmWays(lines: LineString[]): Promise<LineString[]> {
+export interface CommuneAssembly {
+  paths: AssembledLocalPath[];
+  /**
+   * OSM n'a pas répondu : les chemins absents de la BD TOPO, dont il devait confirmer
+   * l'existence, manquent au résultat.
+   */
+  osmUnavailable: boolean;
+}
+
+async function findOsmWays(lines: LineString[]): Promise<LineString[] | null> {
   if (lines.length === 0) return [];
   const [west, south, east, north] = bbox({
-    type: "FeatureCollection",
-    features: lines.map((geometry) => ({
-      type: "Feature",
-      properties: {},
-      geometry,
-    })),
+    type: "GeometryCollection",
+    geometries: lines,
   });
-  const extent: Bbox = [
-    west - OSM_BBOX_MARGIN_DEGREES,
-    south - OSM_BBOX_MARGIN_DEGREES,
-    east + OSM_BBOX_MARGIN_DEGREES,
-    north + OSM_BBOX_MARGIN_DEGREES,
-  ];
   try {
-    return await OsmService.findWaysInBbox(extent);
+    return await OsmService.findWaysInBbox([
+      west - OSM_BBOX_MARGIN_DEGREES,
+      south - OSM_BBOX_MARGIN_DEGREES,
+      east + OSM_BBOX_MARGIN_DEGREES,
+      north + OSM_BBOX_MARGIN_DEGREES,
+    ]);
   } catch (error) {
     console.warn("OSM indisponible : import sans tracé cadastral", error);
-    return [];
+    return null;
   }
 }
 
 export async function assembleForCommune(
   codeInsee: string,
-): Promise<AssembledLocalPath[]> {
+): Promise<CommuneAssembly> {
   const [candidates, toponyms] = await Promise.all([
     BdTopoService.findTronconsForCommune(codeInsee),
     CadastreService.findLocalPathToponymsForCommune(codeInsee),
   ]);
-  const cadastralPaths = toponyms.map((feature) => ({
+  const labels = toponyms.map((feature) => ({
     path: feature.geometry,
     ...feature.properties,
     id: feature.id === undefined ? undefined : String(feature.id),
   }));
-  const osmWays = await findOsmWays(cadastralPaths.map((c) => c.path));
-  return assembleLocalPathsCombined(candidates, cadastralPaths, osmWays);
+  const osmWays = await findOsmWays(labels.map((label) => label.path));
+  return {
+    paths: await assembleLocalPaths(candidates, labels, osmWays ?? []),
+    osmUnavailable: osmWays === null,
+  };
 }

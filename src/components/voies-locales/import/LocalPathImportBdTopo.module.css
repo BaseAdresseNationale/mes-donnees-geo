@@ -139,13 +139,31 @@
   color: #0063cb;
 }
 
-.cadastreBadge {
+.cadastreBadge,
+.majorAxisBadge {
   padding: 0.0625rem 0.375rem;
   border-radius: 999px;
-  background: #f7ebe5;
-  color: #695240;
   font-size: 0.6875rem;
   font-weight: 700;
+}
+
+.cadastreBadge {
+  background: #f7ebe5;
+  color: #695240;
+}
+
+.majorAxisBadge {
+  background: #ffe9e6;
+  color: #b34000;
+}
+
+.warning {
+  margin: 0;
+  padding: 0.5rem 0.75rem;
+  border-left: 3px solid #b34000;
+  background: #ffe9e6;
+  color: #3a3a3a;
+  font-size: 0.8125rem;
 }
 
 .empty {

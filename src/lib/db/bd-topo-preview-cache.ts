@@ -2,14 +2,21 @@ import "server-only";
 import { prisma } from "./prisma";
 import { getImportedSourceRefs } from "./voies-locales";
 import { LocalPathSource } from "@/components/voies-locales/types";
-import type { AssembledLocalPathResponse } from "@/components/voies-locales/import/types";
+import type {
+  AssembledLocalPathResponse,
+  LocalPathImportPreview,
+} from "@/components/voies-locales/import/types";
 
-function isStoredPreview(
-  result: unknown,
-): result is AssembledLocalPathResponse[] {
+// Un aperçu incomplet (OSM indisponible) n'est réutilisé que le temps d'espacer les tentatives.
+const INCOMPLETE_PREVIEW_TTL_MS = 5 * 60 * 1000;
+
+function isStoredPreview(result: unknown): result is LocalPathImportPreview {
+  if (result === null || typeof result !== "object") return false;
+  const { paths, osmUnavailable } = result as Record<string, unknown>;
   return (
-    Array.isArray(result) &&
-    result.every(
+    typeof osmUnavailable === "boolean" &&
+    Array.isArray(paths) &&
+    paths.every(
       (path) =>
         path !== null &&
         typeof path === "object" &&
@@ -60,34 +67,44 @@ function findLatestPreview(codeInsee: string) {
   return prisma.bdTopoImportJob.findFirst({
     where: { codeInsee, kind: "preview", status: "succeeded" },
     orderBy: { finishedAt: "desc" },
-    select: { id: true, result: true },
+    select: { id: true, result: true, finishedAt: true },
   });
+}
+
+async function withImportStatus(
+  codeInsee: string,
+  preview: LocalPathImportPreview,
+): Promise<LocalPathImportPreview> {
+  const importedRefs = await getImportedSourceRefs(codeInsee, IMPORTED_SOURCES);
+  return {
+    ...preview,
+    paths: markAlreadyImported(preview.paths, importedRefs),
+  };
 }
 
 export async function getCachedBdTopoPreviewJob(codeInsee: string) {
   const job = await findLatestPreview(codeInsee);
-  return job && isStoredPreview(job.result) ? { id: job.id } : null;
+  if (!job || !isStoredPreview(job.result)) return null;
+  const age = Date.now() - (job.finishedAt?.getTime() ?? 0);
+  if (job.result.osmUnavailable && age > INCOMPLETE_PREVIEW_TTL_MS) return null;
+  return { id: job.id };
 }
 
-/** Dernier aperçu exploitable (réutilisé à l'import), avec `alreadyImported` à jour. */
+/**
+ * Voies du dernier aperçu, même incomplet : à l'import, ce sont celles que l'utilisateur a
+ * vues et sélectionnées. `alreadyImported` est mis à jour.
+ */
 export async function getCachedBdTopoPreviewPaths(
   codeInsee: string,
 ): Promise<AssembledLocalPathResponse[] | null> {
   const job = await findLatestPreview(codeInsee);
   if (!job || !isStoredPreview(job.result)) return null;
-  return markAlreadyImported(
-    job.result,
-    await getImportedSourceRefs(codeInsee, IMPORTED_SOURCES),
-  );
+  return (await withImportStatus(codeInsee, job.result)).paths;
 }
 
 export async function refreshPreviewImportStatus(
   codeInsee: string,
   result: unknown,
 ) {
-  if (!isStoredPreview(result)) return result;
-  return markAlreadyImported(
-    result,
-    await getImportedSourceRefs(codeInsee, IMPORTED_SOURCES),
-  );
+  return isStoredPreview(result) ? withImportStatus(codeInsee, result) : result;
 }

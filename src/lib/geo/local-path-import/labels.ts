@@ -20,11 +20,17 @@ const VC_ABBREVIATION = new RegExp(
 );
 // Code VC avec son numéro : "V.C.N.230", "VC-N°236", "VCNo230".
 const VC_NUMBER = new RegExp(
-  `${START}V\\.?\\s?C\\.?\\s?-?\\s?N?[°o]?\\.?\\s?-?\\s?(\\d+)`,
+  `${START}V\\.?\\s?C\\.?\\s?-?\\s?N?[°ºo]?\\.?\\s?-?\\s?(\\d+)`,
   "giu",
 );
-// Numéro seul : "n°9", "n.210", "No23", "N° 108".
-const PLAIN_NUMBER = new RegExp(`${START}n[°o]?\\.?\\s?(\\d+)(?!\\d)`, "iu");
+// Numéro seul : "n°9", "nº 1", "n.210", "No23", "N° 108".
+const PLAIN_NUMBER = new RegExp(`${START}n[°ºo]?\\.?\\s?(\\d+)(?!\\d)`, "giu");
+// Ce qui précède le numéro d'une autre voie, simple repère dans le nom : "à la Route
+// départementale nº 994", "de la R.D. n°48", "à la voie communale nº 1".
+const OTHER_ROAD = new RegExp(
+  `${START}(?:départementale|nationale|[RC]\\.?\\s?[DN]\\.?|(?:à|de) la voie communale)\\s*$`,
+  "iu",
+);
 
 const RURAL_KEYWORD = /^(chemin|chin|chem|ch|rural|c\.?r\.?)$/i;
 const VOIE_COMMUNALE_KEYWORD = /^(voie|communale|v\.?c\.?)$/i;
@@ -146,9 +152,15 @@ function extractNumero(text: string): {
       rest: text.replace(VC_NUMBER, " "),
     };
   }
-  const match = PLAIN_NUMBER.exec(text);
+  const match = [...text.matchAll(PLAIN_NUMBER)].find(
+    ({ index }) => !OTHER_ROAD.test(text.slice(0, index)),
+  );
   if (!match) return { numero: null, rest: text };
-  return { numero: Number(match[1]), rest: text.replace(match[0], " ") };
+  const after = match.index + match[0].length;
+  return {
+    numero: Number(match[1]),
+    rest: `${text.slice(0, match.index)} ${text.slice(after)}`,
+  };
 }
 
 function prefixIfLiaison(nom: string, prefix: string): string {
@@ -165,6 +177,11 @@ const isLeadingConnector = (word: string) =>
 function restoreWordOrder(words: string[]): string[] {
   const first = words[0];
   const last = words[words.length - 1];
+  // "Crot Route du" : le nom est passé devant son type de voie.
+  const typeIndex = words.findIndex((word) => ROAD_TYPE.test(word));
+  if (typeIndex > 0 && CONNECTOR.test(last)) {
+    return [...words.slice(typeIndex), ...words.slice(0, typeIndex)];
+  }
   const isReversed =
     words.length > 1 &&
     ((ROAD_TYPE.test(last) && !ROAD_TYPE.test(first)) ||

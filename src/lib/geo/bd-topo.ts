@@ -17,7 +17,7 @@ const NATURE_REVETEMENT: Record<string, LocalPathRevetement> = {
   "Route empierrée": LocalPathRevetement.EMPIERRE,
 };
 
-// Grands axes : ils ne portent jamais une voie communale ni un chemin rural.
+// Grands axes : ils ne sont pas censés porter une voie communale ni un chemin rural.
 const MAJOR_AXIS_CLASSEMENTS = new Set([
   "Autoroute",
   "Nationale",
@@ -38,6 +38,8 @@ export interface BdTopoTronconCandidate {
   names?: string[];
   /** `cpx_classement_administratif` : "Départementale", "Nationale", "Autoroute"… */
   classementAdministratif?: string | null;
+  /** Numéro de route classée (ex. "D308"). */
+  numeroRoute?: string | null;
   longueur: number;
   path: LineString;
   suggestedType: LocalPathType;
@@ -53,6 +55,7 @@ interface WfsProperties {
   nom_collaboratif_gauche?: string;
   nom_collaboratif_droite?: string;
   cpx_classement_administratif?: string | null;
+  cpx_numero?: string | null;
   largeur_de_chaussee?: number;
   prive?: boolean;
 }
@@ -108,6 +111,7 @@ function toCandidate(
     nature,
     names: distinctNames(properties),
     classementAdministratif: properties.cpx_classement_administratif ?? null,
+    numeroRoute: properties.cpx_numero ?? null,
     nomVoie: firstNonEmpty(
       properties.nom_voie_ban_gauche,
       properties.nom_voie_ban_droite,

@@ -7,7 +7,7 @@ import {
   isVoieCommunaleLabel,
   normalizePartsOrder,
   parseLocalPathLabel,
-} from "./local-path-labels";
+} from "./labels";
 
 const { CHEMIN_RURAL, VOIE_COMMUNALE } = LocalPathClassement;
 
@@ -146,6 +146,42 @@ describe("parseLocalPathLabel (commune 74183)", () => {
         VOIE_COMMUNALE,
       ),
     ).toEqual({ numero: null, nom: "chemin de la Forêt" });
+  });
+
+  it.each([
+    ["Voie communale nº 1", VOIE_COMMUNALE, 1, null],
+    [
+      "V.C. nº6 du R.D. nº994 à la Garrissonie",
+      VOIE_COMMUNALE,
+      6,
+      "Voie du R.D. nº994 à la Garrissonie",
+    ],
+    [
+      "Chemin rural de la Route départementale nº 994 à Piou",
+      CHEMIN_RURAL,
+      null,
+      "Chemin de la Route départementale nº 994 à Piou",
+    ],
+    [
+      "C.R. de la R.D. n°418 à la R.N. n°579",
+      CHEMIN_RURAL,
+      null,
+      "Chemin de la R.D. n°418 à la R.N. n°579",
+    ],
+  ])(
+    "lit « nº » sans prendre le numéro d'une autre route : « %s »",
+    (label, classement, numero, nom) => {
+      expect(parse(label.split(" "), classement)).toEqual({ numero, nom });
+    },
+  );
+
+  it("remet le type de voie devant le nom", () => {
+    expect(parse(["Crot", "Route", "du", "(VCN-202)"], VOIE_COMMUNALE)).toEqual(
+      {
+        numero: 202,
+        nom: "Route du Crot",
+      },
+    );
   });
 
   it("remet à l'endroit un nom écrit à l'envers", () => {

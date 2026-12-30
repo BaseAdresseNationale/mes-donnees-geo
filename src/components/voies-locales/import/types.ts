@@ -23,6 +23,15 @@ export interface AssembledLocalPathResponse {
   segments: ImportSegmentResponse[];
   longueur: number;
   alreadyImported: boolean;
-  /** Part (0..1) du filaire cadastral couverte par le tracé BD TOPO. */
-  couverture?: number | null;
+  /** Part (0..1) du filaire cadastral suivie par le tracé ; `null` sans libellé cadastral. */
+  couverture: number | null;
+  /** Portion qui suit une départementale (ou un plus grand axe) : classement à vérifier. */
+  grandAxe: { numeros: string[]; longueur: number } | null;
+}
+
+/** Voies reconstituées pour une commune, proposées à l'import. */
+export interface LocalPathImportPreview {
+  paths: AssembledLocalPathResponse[];
+  /** OSM n'a pas répondu : les chemins absents de la BD TOPO manquent. */
+  osmUnavailable: boolean;
 }

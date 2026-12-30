@@ -7,7 +7,7 @@ import {
   isVoieCommunaleLabel,
   normalizePartsOrder,
   parseLocalPathLabel,
-} from "./local-path-labels";
+} from "./local-path-import/labels";
 
 interface ParcelleProperties {
   id: string;
@@ -66,10 +66,10 @@ const URL_API_CADASTRE: string =
 
 const URL_CADASTRE_RAW: string =
   process.env.URL_CADASTRE_RAW ||
-  "https://files.data.gouv.fr/cadastre/etalab-cadastre";
+  "https://cadastre.data.gouv.fr/data/etalab-cadastre";
 
 const CADASTRE_RAW_MILLESIME: string =
-  process.env.CADASTRE_RAW_MILLESIME || "2026-06-01";
+  process.env.CADASTRE_RAW_MILLESIME || "latest";
 
 export class CadastreService {
   private static async request(url: string): Promise<any> {
