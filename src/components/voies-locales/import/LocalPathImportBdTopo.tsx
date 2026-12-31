@@ -20,7 +20,11 @@ import {
 import Link from "next/link";
 import MapContext from "@/contexts/MapContext";
 import type { AssembledLocalPathResponse } from "./types";
-import { CLASSEMENT_LABELS, LocalPathClassement } from "../types";
+import {
+  CLASSEMENT_LABELS,
+  LocalPathClassement,
+  LocalPathSource,
+} from "../types";
 import { LocalPathImportMap } from "./LocalPathImportMap";
 import {
   LeftPanelList,
@@ -65,6 +69,42 @@ export function pathLabel(path: AssembledLocalPathResponse): string {
   const classement = CLASSEMENT_LABELS[path.classement];
   if (path.numero != null) return `${classement} n°${path.numero}`;
   return `${classement} sans nom`;
+}
+
+// Part du tracé reprise du plan cadastral, faute de tronçon BD TOPO : à vérifier.
+function cadastreBadge(
+  path: AssembledLocalPathResponse,
+): { label: string; title: string } | null {
+  const isCadastre = (segment: { source: LocalPathSource }) =>
+    segment.source === LocalPathSource.CADASTRE;
+  if (!path.segments.some(isCadastre)) return null;
+  return path.segments.every(isCadastre)
+    ? {
+        label: "Tracé cadastral",
+        title:
+          "Aucun tronçon BD TOPO : le tracé est repris du cadastre, à vérifier",
+      }
+    : {
+        label: "Tracé cadastral partiel",
+        title:
+          "Une partie du tracé, absente de la BD TOPO, est reprise du cadastre : à vérifier",
+      };
+}
+
+// Une voie communale ou un chemin rural n'est pas censé suivre une route départementale.
+function majorAxisBadge({
+  grandAxe,
+}: AssembledLocalPathResponse): { label: string; title: string } | null {
+  if (!grandAxe) return null;
+  const { numeros, longueur } = grandAxe;
+  const axe =
+    numeros.length > 0
+      ? `la ${numeros.join(" et la ")}`
+      : "une route départementale";
+  return {
+    label: `Suit ${axe}`,
+    title: `${formatLength(longueur)} de cette voie suivent ${axe} selon la BD TOPO : vérifiez son classement`,
+  };
 }
 
 const SORT_OPTIONS: LeftPanelSortOption<AssembledLocalPathResponse>[] = [
@@ -160,6 +200,7 @@ export function LocalPathImportBdTopo({
   );
 
   const [paths, setPaths] = useState<AssembledLocalPathResponse[] | null>(null);
+  const [osmUnavailable, setOsmUnavailable] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [importError, setImportError] = useState<string | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -263,12 +304,15 @@ export function LocalPathImportBdTopo({
     loadBdTopoPreview(controller.signal, (previewId, count) => {
       notifyPreviewSuccess(previewId, count);
     })
-      .then((data) => {
+      .then((preview) => {
         if (controller.signal.aborted) return;
-        setPaths(data);
+        setPaths(preview.paths);
+        setOsmUnavailable(preview.osmUnavailable);
         // Tous les chemins proposés ont matché le cadastre : ils sont présélectionnés.
         setSelected(
-          new Set(data.filter((p) => !p.alreadyImported).map((p) => p.key)),
+          new Set(
+            preview.paths.filter((p) => !p.alreadyImported).map((p) => p.key),
+          ),
         );
       })
       .catch((error: unknown) => {
@@ -434,6 +478,20 @@ export function LocalPathImportBdTopo({
         coïncidant avec l&apos;habillage cadastral. Vous pourrez ensuite
         qualifier chaque voie importée (numéro, revêtement…) individuellement.
       </p>
+      <p className={styles.description}>
+        La mention « Tracé cadastral » signale un tracé absent de la BD TOPO et
+        repris, en tout ou partie, du cadastre : vérifiez-le en priorité.
+        Vérifiez aussi le classement des voies signalées comme suivant une
+        départementale.
+      </p>
+      {osmUnavailable && (
+        <p className={styles.warning} role="status">
+          Liste incomplète : OpenStreetMap n&apos;a pas répondu, les chemins
+          absents de la BD TOPO n&apos;ont pas pu être reconstitués. Vous pouvez
+          importer ces voies, ou recharger la page dans quelques minutes pour
+          obtenir la liste complète.
+        </p>
+      )}
       {report && (
         <p className={styles.report}>
           {plural(
@@ -518,32 +576,53 @@ export function LocalPathImportBdTopo({
           </div>
         </>
       }
-      renderItem={(p, ctx) => (
-        <label
-          className={styles.item}
-          onMouseEnter={ctx.onMouseEnter}
-          onMouseLeave={ctx.onMouseLeave}
-        >
-          <input type="checkbox" checked={ctx.selected} onChange={ctx.toggle} />
-          <span className={styles.itemBody}>
-            <span className={styles.itemTitle}>{pathLabel(p)}</span>
-            <span className={styles.itemMeta}>
-              <span
-                className={`${styles.classementBadge} ${CLASSEMENT_CLASS[p.classement]}`}
-                title={CLASSEMENT_LABELS[p.classement]}
-              >
-                {CLASSEMENT_ABBR[p.classement]}
-              </span>
-              <span>{formatLength(p.longueur)}</span>
-              {p.couverture != null && (
-                <span title="Part du filaire cadastral couverte par le tracé BD TOPO">
-                  {Math.round(p.couverture * 100)} %
+      renderItem={(p, ctx) => {
+        const cadastre = cadastreBadge(p);
+        const majorAxis = majorAxisBadge(p);
+        return (
+          <label
+            className={styles.item}
+            onMouseEnter={ctx.onMouseEnter}
+            onMouseLeave={ctx.onMouseLeave}
+          >
+            <input
+              type="checkbox"
+              checked={ctx.selected}
+              onChange={ctx.toggle}
+            />
+            <span className={styles.itemBody}>
+              <span className={styles.itemTitle}>{pathLabel(p)}</span>
+              <span className={styles.itemMeta}>
+                <span
+                  className={`${styles.classementBadge} ${CLASSEMENT_CLASS[p.classement]}`}
+                  title={CLASSEMENT_LABELS[p.classement]}
+                >
+                  {CLASSEMENT_ABBR[p.classement]}
                 </span>
-              )}
+                <span>{formatLength(p.longueur)}</span>
+                {p.couverture != null && (
+                  <span title="Part du filaire cadastral suivie par le tracé">
+                    {Math.round(p.couverture * 100)} %
+                  </span>
+                )}
+                {cadastre && (
+                  <span className={styles.cadastreBadge} title={cadastre.title}>
+                    {cadastre.label}
+                  </span>
+                )}
+                {majorAxis && (
+                  <span
+                    className={styles.majorAxisBadge}
+                    title={majorAxis.title}
+                  >
+                    {majorAxis.label}
+                  </span>
+                )}
+              </span>
             </span>
-          </span>
-        </label>
-      )}
+          </label>
+        );
+      }}
     />
   );
 }

@@ -17,10 +17,29 @@ const NATURE_REVETEMENT: Record<string, LocalPathRevetement> = {
   "Route empierrée": LocalPathRevetement.EMPIERRE,
 };
 
+// Grands axes : ils ne sont pas censés porter une voie communale ni un chemin rural.
+const MAJOR_AXIS_CLASSEMENTS = new Set([
+  "Autoroute",
+  "Nationale",
+  "Départementale",
+]);
+
+export function isLocalNetworkTroncon(
+  candidate: Pick<BdTopoTronconCandidate, "classementAdministratif">,
+): boolean {
+  return !MAJOR_AXIS_CLASSEMENTS.has(candidate.classementAdministratif ?? "");
+}
+
 export interface BdTopoTronconCandidate {
   cleabs: string;
   nature: string;
   nomVoie: string | null;
+  /** Tous les noms distincts portés par le tronçon (BAN et collaboratifs, gauche et droite). */
+  names?: string[];
+  /** `cpx_classement_administratif` : "Départementale", "Nationale", "Autoroute"… */
+  classementAdministratif?: string | null;
+  /** Numéro de route classée (ex. "D308"). */
+  numeroRoute?: string | null;
   longueur: number;
   path: LineString;
   suggestedType: LocalPathType;
@@ -35,6 +54,8 @@ interface WfsProperties {
   nom_voie_ban_droite?: string;
   nom_collaboratif_gauche?: string;
   nom_collaboratif_droite?: string;
+  cpx_classement_administratif?: string | null;
+  cpx_numero?: string | null;
   largeur_de_chaussee?: number;
   prive?: boolean;
 }
@@ -60,6 +81,16 @@ function firstNonEmpty(...values: (string | undefined)[]): string | null {
   return null;
 }
 
+function distinctNames(properties: WfsProperties): string[] {
+  const names = [
+    properties.nom_voie_ban_gauche,
+    properties.nom_voie_ban_droite,
+    properties.nom_collaboratif_gauche,
+    properties.nom_collaboratif_droite,
+  ].flatMap((name) => (name && name.trim() ? [name.trim()] : []));
+  return [...new Set(names)];
+}
+
 function toCandidate(
   properties: WfsProperties,
   geometry: WfsGeometry,
@@ -78,6 +109,9 @@ function toCandidate(
   return {
     cleabs: properties.cleabs,
     nature,
+    names: distinctNames(properties),
+    classementAdministratif: properties.cpx_classement_administratif ?? null,
+    numeroRoute: properties.cpx_numero ?? null,
     nomVoie: firstNonEmpty(
       properties.nom_voie_ban_gauche,
       properties.nom_voie_ban_droite,

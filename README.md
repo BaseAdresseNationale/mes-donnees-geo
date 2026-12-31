@@ -58,10 +58,12 @@ Le **registre** central charge dynamiquement les plugins activés pour la commun
 
 ### Plugin `voies-locales`
 
-Le plugin gère la CRUD des **voies locales** d'une commune. Un chemin est une
-chaîne ordonnée de **segments** contigus (modèle normalisé : 1 chemin → N
-segments) ; **chaque segment porte son propre tracé** (`LineString` GeoJSON) et
-ses propres attributs (revêtement, type, état…).
+Le plugin gère la CRUD des **voies locales** d'une commune. Un chemin est un
+ensemble ordonné de **segments** (modèle normalisé : 1 chemin → N segments) :
+le plus souvent une chaîne contiguë, mais aussi un réseau avec embranchements ou
+plusieurs morceaux disjoints (ex. une voie importée de la BD TOPO avec tous les
+tronçons qui portent son nom). **Chaque segment porte son propre tracé**
+(`LineString` GeoJSON) et ses propres attributs (revêtement, type, état…).
 
 Modèle métier :
 
@@ -76,7 +78,10 @@ Modèle métier :
   `Très mauvais`, défaut `Bon`) · `largeurMoyenne?` · `fermeALaCirculation?` ·
   `servitudes: LocalPathServitude[]` · `delimitation?` (`indéterminé` /
   `bornage` / `alignement individuel` / `plan d'alignement` / `plan parcellaire` /
-  `aucune`) · `source` (`manuel` / `bd_topo`) · `sourceRef?`
+  `aucune`) · `source` (`manuel` / `bd_topo` / `cadastre`) · `sourceRef?`
+  (cleabs BD TOPO, ou identifiant du libellé cadastral pour `cadastre` : tracé
+  repris du plan cadastral là où la BD TOPO manque, si OpenStreetMap confirme
+  l'existence du chemin — aucune donnée OSM n'est conservée)
 - champs base entity (`createdAt`, `updatedAt`, `deletedAt?`)
 
 Persistance :
@@ -117,6 +122,25 @@ _et_ ré-appliquée côté serveur (defense in depth) : chaque segment est un
 `LineString` valide, `type`/`revetement`/`etat`/`servitudes`/`delimitation` dans les
 enums, `nom` ≤ 200 caractères, coordonnées dans WGS84.
 
+Import (`src/lib/geo/local-path-import/`) : la liste des voies est établie une fois à
+partir des libellés du plan cadastral (une voie par numéro, à défaut par nom ; un
+« Chemin rural » sans nom ni numéro est une voie anonyme, servie en dernier), puis
+chaque étape leur attribue ce que les précédentes n'ont pas trouvé :
+
+1. les tronçons BD TOPO qui portent leur nom ou leur numéro (`name-matching.ts`), sans
+   les dessertes (`branches.ts`) ;
+2. ceux qui longent leurs libellés restants (`geometry-matching.ts`) ;
+3. ceux que la BD TOPO nomme « chemin rural » ou « VC », quitte à créer une voie ;
+4. le tracé cadastral, là où OpenStreetMap confirme un chemin (`cadastre-tracing.ts`).
+
+Une voie qui change de nom en chemin reste entière, mais des noms différents que rien ne
+relie sur le terrain donnent des voies distinctes, même si le cadastre leur attribue le
+même numéro (`splitDistinctVoies`).
+
+Tous les seuils sont dans `settings.ts`. Une voie qui suit une départementale est
+gardée mais signalée. Si OpenStreetMap ne répond pas, l'étape 4 est sautée : l'écran
+prévient que la liste est incomplète et l'aperçu n'est pas conservé.
+
 Édition cartographique :
 
 - Le formulaire utilise **Terra Draw** (`terra-draw` +
@@ -128,6 +152,12 @@ enums, `nom` ≤ 200 caractères, coordonnées dans WGS84.
   fermeture à la circulation) se saisissent dans l'accordéon du formulaire
   (revêtement par défaut `Non revêtu`). La sauvegarde envoie la liste ordonnée
   des segments via l'API REST ci-dessus.
+- Un nouveau segment part d'une **extrémité libre** du chemin (extrémité de
+  segment qu'aucun autre segment ne rejoint, à 2 m près) : les deux bouts d'une
+  chaîne, chaque antenne d'un réseau, chaque bout d'un morceau. N'importe quel
+  segment peut être supprimé (le chemin peut alors devenir discontinu), et le
+  déplacement d'une extrémité est répercuté sur tous les segments qui la
+  partagent.
 
 ## Authentification
 
