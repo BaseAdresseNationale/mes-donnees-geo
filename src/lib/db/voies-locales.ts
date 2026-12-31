@@ -5,7 +5,12 @@ import {
   LocalPathStatus as LocalPathStatusEnum,
 } from "@/generated/prisma/client";
 import { prisma } from "./prisma";
+import {
+  isCompleteLocalPath,
+  missingRequiredFields,
+} from "@/components/voies-locales/types";
 import type {
+  CompleteLocalPath,
   LocalPath,
   LocalPathClassement,
   LocalPathDeletionReason,
@@ -73,8 +78,8 @@ type Row = {
   codeInsee: string;
   statut: LocalPathStatus;
   nom: string | null;
-  classement: LocalPathClassement;
-  numero: number;
+  classement: LocalPathClassement | null;
+  numero: number | null;
   gestionnaire: LocalPathGestionnaire | null;
   dateDAffectation: Date;
   commentaire: string | null;
@@ -111,8 +116,8 @@ function toDomain(row: Row): LocalPath {
     codeInsee: row.codeInsee,
     statut: row.statut,
     ...(row.nom != null ? { nom: row.nom } : {}),
-    classement: row.classement,
-    numero: row.numero,
+    ...(row.classement != null ? { classement: row.classement } : {}),
+    ...(row.numero != null ? { numero: row.numero } : {}),
     ...(row.gestionnaire != null ? { gestionnaire: row.gestionnaire } : {}),
     dateDAffectation: row.dateDAffectation.toISOString().slice(0, 10),
     ...(row.commentaire != null ? { commentaire: row.commentaire } : {}),
@@ -125,27 +130,37 @@ function toDomain(row: Row): LocalPath {
   };
 }
 
-export async function getLocalPaths(
-  codeCommune: string,
-  options: { statut?: LocalPathStatus } = {},
+async function findLocalPaths(
+  where: Prisma.LocalPathWhereInput,
 ): Promise<LocalPath[]> {
   const rows = await prisma.localPath.findMany({
-    where: {
-      codeInsee: codeCommune,
-      deletedAt: null,
-      ...(options.statut ? { statut: options.statut } : {}),
-    },
+    where: { ...where, deletedAt: null },
     orderBy: [{ updatedAt: "desc" }, { id: "asc" }],
     select: SELECT,
   });
   return rows.map((r) => toDomain(r as unknown as Row));
 }
 
+export async function getLocalPaths(codeCommune: string): Promise<LocalPath[]> {
+  return findLocalPaths({ codeInsee: codeCommune });
+}
+
+/** Voies qualifiées, seules publiables et exportables. */
+export async function getQualifiedLocalPaths(
+  codeCommune: string,
+): Promise<CompleteLocalPath[]> {
+  const paths = await findLocalPaths({
+    codeInsee: codeCommune,
+    statut: LocalPathStatusEnum.QUALIFIEE,
+  });
+  return paths.filter(isCompleteLocalPath);
+}
+
 /** Voies supprimées avec un motif parmi `ids` (seules les suppressions motivées sont publiées). */
 export async function getDeletedLocalPathsWithReason(
   codeCommune: string,
   ids: string[],
-): Promise<LocalPath[]> {
+): Promise<CompleteLocalPath[]> {
   if (ids.length === 0) return [];
   const rows = await prisma.localPath.findMany({
     where: {
@@ -156,9 +171,18 @@ export async function getDeletedLocalPathsWithReason(
     },
     select: SELECT,
   });
-  return rows.map((r) => toDomain(r as unknown as Row));
+  return rows
+    .map((r) => toDomain(r as unknown as Row))
+    .filter(isCompleteLocalPath);
 }
 
+function statutFor(input: LocalPathWriteInput): LocalPathStatus {
+  return missingRequiredFields(input).length === 0
+    ? LocalPathStatusEnum.QUALIFIEE
+    : LocalPathStatusEnum.A_QUALIFIER;
+}
+
+/** Qualifie les voies de `ids` dont le classement et le numéro sont renseignés. */
 export async function qualifyLocalPaths(
   codeCommune: string,
   ids: string[],
@@ -170,6 +194,8 @@ export async function qualifyLocalPaths(
       codeInsee: codeCommune,
       deletedAt: null,
       statut: LocalPathStatusEnum.A_QUALIFIER,
+      classement: { not: null },
+      numero: { not: null },
     },
     data: { statut: LocalPathStatusEnum.QUALIFIEE },
   });
@@ -202,8 +228,8 @@ export interface LocalPathSegmentWriteInput {
 
 export interface LocalPathWriteInput {
   nom: string | null;
-  classement: LocalPathClassement;
-  numero: number;
+  classement: LocalPathClassement | null;
+  numero: number | null;
   gestionnaire: LocalPathGestionnaire | null;
   /** Date au format YYYY-MM-DD. */
   dateDAffectation: string;
@@ -227,6 +253,7 @@ function segmentsCreateData(segments: LocalPathSegmentWriteInput[]) {
   }));
 }
 
+/** Crée une voie : qualifiée si son classement et son numéro sont renseignés. */
 export async function createLocalPath(
   codeCommune: string,
   input: LocalPathWriteInput,
@@ -235,7 +262,7 @@ export async function createLocalPath(
     data: {
       codeInsee: codeCommune,
       nom: input.nom,
-      statut: LocalPathStatusEnum.QUALIFIEE,
+      statut: statutFor(input),
       classement: input.classement,
       numero: input.numero,
       gestionnaire: input.gestionnaire,
@@ -248,17 +275,28 @@ export async function createLocalPath(
   return toDomain(row as unknown as Row);
 }
 
+/**
+ * Remplace une voie, qualifiée dès que son classement et son numéro sont renseignés. Une voie
+ * déjà qualifiée, peut-être publiée, ne redevient pas incomplète : `null` dans ce cas, comme
+ * pour une voie introuvable.
+ */
 export async function updateLocalPath(
   codeCommune: string,
   id: string,
   input: LocalPathWriteInput,
 ): Promise<LocalPath | null> {
+  const statut = statutFor(input);
   return prisma.$transaction(async (tx) => {
     const ownership = await tx.localPath.updateMany({
-      where: { id, codeInsee: codeCommune, deletedAt: null },
+      where: {
+        id,
+        codeInsee: codeCommune,
+        deletedAt: null,
+        ...(statut === LocalPathStatusEnum.A_QUALIFIER ? { statut } : {}),
+      },
       data: {
         nom: input.nom,
-        statut: LocalPathStatusEnum.QUALIFIEE,
+        statut,
         classement: input.classement,
         numero: input.numero,
         gestionnaire: input.gestionnaire,
@@ -303,11 +341,11 @@ export async function softDeleteLocalPath(
 /** Références externes (ex. cleabs BD TOPO) déjà importées et non supprimées pour cette commune/source. */
 export async function getImportedSourceRefs(
   codeCommune: string,
-  source: LocalPathSource,
+  source: LocalPathSource | LocalPathSource[],
 ): Promise<Set<string>> {
   const rows = await prisma.localPathSegment.findMany({
     where: {
-      source,
+      source: Array.isArray(source) ? { in: source } : source,
       deletedAt: null,
       localPath: { codeInsee: codeCommune, deletedAt: null },
     },
@@ -325,18 +363,17 @@ export interface LocalPathImportSegmentInput extends LocalPathSegmentWriteInput 
 
 export interface LocalPathImportInput {
   nom: string | null;
-  classement: LocalPathClassement;
-  /** Numéro cadastral du chemin rural correspondant, sinon attribution séquentielle. */
-  numero?: number | null;
+  /** `null` : la commune le renseigne en qualifiant la voie. */
+  classement: LocalPathClassement | null;
+  /** Numéro porté par la source, `null` sinon : la commune numérote elle-même la voie. */
+  numero: number | null;
   segments: LocalPathImportSegmentInput[];
 }
 
 /**
  * Crée un lot de chemins brouillon à partir d'une source externe. Chaque chemin porte
  * N segments (portions de tronçons découpées + éventuels comblements), chaque segment
- * conservant sa propre `source`/`sourceRef`. `numero` est repris de `input.numero`
- * (ex. numéro cadastral) s'il est fourni, sinon attribué séquentiellement à partir du
- * plus grand numéro existant de la commune.
+ * conservant sa propre `source`/`sourceRef`.
  */
 export async function createLocalPathsFromImport(
   codeCommune: string,
@@ -351,12 +388,6 @@ export async function createLocalPathsFromImport(
     );
   }
 
-  const maxNumero = await transaction.localPath.aggregate({
-    where: { codeInsee: codeCommune, deletedAt: null },
-    _max: { numero: true },
-  });
-  let nextNumero = (maxNumero._max.numero ?? 0) + 1;
-
   return Promise.all(
     inputs.map((input) =>
       transaction.localPath.create({
@@ -365,7 +396,7 @@ export async function createLocalPathsFromImport(
           nom: input.nom,
           statut: LocalPathStatusEnum.A_QUALIFIER,
           classement: input.classement,
-          numero: input.numero ?? nextNumero++,
+          numero: input.numero,
           segments: { create: segmentsCreateData(input.segments) },
         },
         select: SELECT,

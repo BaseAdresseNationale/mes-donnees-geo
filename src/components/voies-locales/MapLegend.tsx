@@ -6,6 +6,8 @@ import {
   CLASSEMENT_LABELS,
   REVETEMENT_COLORS,
   REVETEMENT_LABELS,
+  UNCLASSIFIED_COLOR,
+  UNCLASSIFIED_LABEL,
   type LocalPathClassement,
   type LocalPathRevetement,
 } from "./types";
@@ -34,21 +36,35 @@ export function NoEntryIcon({ size = 20 }: { size?: number }) {
 }
 
 // `belowToolbar` : décale la légende sous la barre d'outils (page liste).
+// `withUnclassified` : ajoute l'entrée des voies sans classement, s'il y en a sur la carte.
 export function ClassementLegend({
   belowToolbar = false,
+  withUnclassified = false,
 }: {
   belowToolbar?: boolean;
+  withUnclassified?: boolean;
 }) {
   return (
     <MapLegend
       belowToolbar={belowToolbar}
-      items={(Object.keys(CLASSEMENT_COLORS) as LocalPathClassement[]).map(
-        (key) => ({
-          key,
-          label: CLASSEMENT_LABELS[key],
-          swatch: <LineSwatch color={CLASSEMENT_COLORS[key]} />,
-        }),
-      )}
+      items={[
+        ...(Object.keys(CLASSEMENT_COLORS) as LocalPathClassement[]).map(
+          (key) => ({
+            key,
+            label: CLASSEMENT_LABELS[key],
+            swatch: <LineSwatch color={CLASSEMENT_COLORS[key]} />,
+          }),
+        ),
+        ...(withUnclassified
+          ? [
+              {
+                key: "sans-classement",
+                label: UNCLASSIFIED_LABEL,
+                swatch: <LineSwatch color={UNCLASSIFIED_COLOR} />,
+              },
+            ]
+          : []),
+      ]}
     />
   );
 }

@@ -43,8 +43,10 @@ export type LocalPath = {
   codeInsee: string;
   statut: LocalPathStatus;
   nom?: string;
-  classement: LocalPathClassement;
-  numero: number;
+  /** Absent tant que la voie n'est pas qualifiée. */
+  classement?: LocalPathClassement;
+  /** Absent tant que la voie n'est pas qualifiée. */
+  numero?: number;
   gestionnaire?: LocalPathGestionnaire;
   /** Date au format YYYY-MM-DD. */
   dateDAffectation: string;
@@ -54,6 +56,29 @@ export type LocalPath = {
   createdAt: string;
   updatedAt: string;
 };
+
+/** Voie dont les champs obligatoires à la publication sont renseignés. */
+export type CompleteLocalPath = LocalPath & {
+  classement: LocalPathClassement;
+  numero: number;
+};
+
+/** Champs obligatoires à la publication qui manquent à une voie. */
+export function missingRequiredFields(path: {
+  classement?: LocalPathClassement | null;
+  numero?: number | null;
+}): string[] {
+  return [
+    ...(path.classement == null ? ["classement"] : []),
+    ...(path.numero == null ? ["numéro"] : []),
+  ];
+}
+
+export function isCompleteLocalPath(
+  path: LocalPath,
+): path is CompleteLocalPath {
+  return missingRequiredFields(path).length === 0;
+}
 
 export const REVETEMENT_LABELS: Record<LocalPathRevetement, string> = {
   REVETU: "Revêtu",
@@ -74,6 +99,14 @@ export const CLASSEMENT_LABELS: Record<LocalPathClassement, string> = {
   CHEMIN_RURAL: "Chemin rural",
   VOIE_COMMUNALE: "Voie communale",
 };
+
+export const UNCLASSIFIED_LABEL = "Sans classement";
+
+export function classementLabel(
+  classement: LocalPathClassement | null | undefined,
+): string {
+  return classement ? CLASSEMENT_LABELS[classement] : UNCLASSIFIED_LABEL;
+}
 
 export const ETAT_LABELS: Record<LocalPathEtat, string> = {
   EN_PROJET: "En projet",
@@ -141,7 +174,10 @@ export const CLASSEMENT_COLORS: Record<LocalPathClassement, string> = {
   VOIE_COMMUNALE: "#0063cb",
 };
 
+export const UNCLASSIFIED_COLOR = "#a558a0";
+
 export const SOURCE_LABELS: Record<LocalPathSource, string> = {
   MANUEL: "Saisie manuelle",
   BD_TOPO: "Import BD TOPO",
+  CADASTRE: "Import cadastre",
 };

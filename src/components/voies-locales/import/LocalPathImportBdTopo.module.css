@@ -8,6 +8,36 @@
   flex: 1;
 }
 
+.tabbed {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  overflow: hidden;
+  min-height: 0;
+  flex: 1;
+}
+
+.tabbed > .header {
+  padding: 0 0.75rem;
+}
+
+.tabs {
+  flex: 1;
+  min-height: 0;
+}
+
+.tabs :global(.c__tabs__list) {
+  flex-shrink: 0;
+  margin: 0 0.75rem;
+}
+
+.tabs :global(.c__tabs__panel) {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+
 .header {
   display: flex;
   flex-direction: column;
@@ -112,6 +142,7 @@
 
 .itemMeta {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.5rem;
   align-items: center;
   font-size: 0.75rem;
@@ -136,6 +167,38 @@
 .classementVoieCommunale {
   background: #e3e9ff;
   color: #0063cb;
+}
+
+.classementMissing {
+  background: #fee7fc;
+  color: #6e2e63;
+}
+
+.cadastreBadge,
+.majorAxisBadge {
+  padding: 0.0625rem 0.375rem;
+  border-radius: 999px;
+  font-size: 0.6875rem;
+  font-weight: 700;
+}
+
+.cadastreBadge {
+  background: #f7ebe5;
+  color: #695240;
+}
+
+.majorAxisBadge {
+  background: #ffe9e6;
+  color: #b34000;
+}
+
+.warning {
+  margin: 0;
+  padding: 0.5rem 0.75rem;
+  border-left: 3px solid #b34000;
+  background: #ffe9e6;
+  color: #3a3a3a;
+  font-size: 0.8125rem;
 }
 
 .empty {

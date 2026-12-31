@@ -35,6 +35,7 @@ import {
   CLASSEMENT_LABELS,
   DELETION_REASON_LABELS,
   GESTIONNAIRE_LABELS,
+  missingRequiredFields,
 } from "../types";
 import {
   LocalPathClassement,
@@ -42,13 +43,15 @@ import {
   LocalPathGestionnaire,
   LocalPathRevetement,
   LocalPathSource,
+  LocalPathStatus,
   LocalPathType,
   LocalPathEtat,
 } from "@/generated/prisma/browser";
 import { VoiesLocalesFormMap } from "./LocalPathFormMap";
 import { geometryBounds } from "@/lib/geo/bounds";
 import MapContext from "@/contexts/MapContext";
-import { MERGE_TOLERANCE_METERS, metersBetween } from "../useLocalPathDrawer";
+import { MERGE_TOLERANCE_METERS } from "../useLocalPathDrawer";
+import { freeEnds, metersBetween } from "../segment-graph";
 import Link from "next/link";
 import { trackEvent } from "@/lib/analytics/matomo";
 
@@ -77,14 +80,13 @@ const DELETION_REASON_OPTIONS = Object.values(LocalPathDeletionReason).map(
   }),
 );
 
-const PORTION_HINT =
-  "Disponible si les segments sélectionnés sont contigus et incluent une extrémité du chemin.";
+const DEFUSE_ALL_HINT =
+  "Gardez au moins un segment dans ce chemin pour défusionner les autres.";
 
 interface SegmentItem {
   segment: Segment;
   index: number;
   length: number;
-  isOuter: boolean;
 }
 
 function formatLength(meters: number): string {
@@ -145,6 +147,11 @@ function DeletionReasonPrompt({
   );
 }
 
+// Un champ vide n'est pas le numéro 0 : la voie reste à qualifier.
+function parseNumero(value: string): number | null {
+  return value.trim() === "" ? null : Number(value);
+}
+
 async function readError(res: Response, fallback: string): Promise<string> {
   const body = (await res.json().catch(() => null)) as {
     error?: string;
@@ -168,8 +175,8 @@ export function LocalPathForm({
     toast(message, VariantType.ERROR, { duration: 8000 });
 
   const [nom, setNom] = useState(initial?.nom ?? "");
-  const [classement, setClassement] = useState<LocalPathClassement>(
-    initial?.classement ?? LocalPathClassement.CHEMIN_RURAL,
+  const [classement, setClassement] = useState<LocalPathClassement | null>(
+    initial ? (initial.classement ?? null) : LocalPathClassement.CHEMIN_RURAL,
   );
   const [numero, setNumero] = useState(
     initial?.numero !== undefined ? String(initial.numero) : "",
@@ -203,36 +210,38 @@ export function LocalPathForm({
     initial ? { segments: initial.segments } : null,
   );
 
-  // Autres chemins dont une extrémité touche (à ~15m près) une extrémité du
-  // chemin en cours d'édition (chaîne finie, ou pointe du tracé en cours si on
-  // est en train de dessiner) : proposés à la fusion.
+  // Autres chemins dont une extrémité libre touche (à ~15m près) une extrémité
+  // libre du chemin en cours d'édition (ou la pointe du tracé en cours si on est
+  // en train de dessiner) : proposés à la fusion.
   const mergeablePaths = useMemo(() => {
     const preview = drawer.previewCoordinates;
-    let chainStart = drawer.segments[0]?.coordinates[0];
-    let chainEnd = drawer.segments.at(-1)?.coordinates.at(-1);
+    let ends = freeEnds(drawer.segments).map((end) => end.position);
     if (preview) {
+      // Le tracé en cours prolonge une extrémité libre (ou démarre un nouveau
+      // chemin) : cette extrémité est remplacée par la pointe dynamique.
       const tip = preview.at(-1)!;
-      // Le tracé en cours prolonge soit le début, soit la fin de la chaîne
-      // (ou aucun des deux si elle est vide, nouveau chemin) : seule
-      // l'extrémité réellement prolongée devient la pointe dynamique.
-      if (chainStart && metersBetween(preview[0], chainStart) <= 5) {
-        chainStart = tip;
-      } else {
-        chainEnd = tip;
-        chainStart = chainStart ?? preview[0];
-      }
+      const extended = ends.findIndex(
+        (end) => metersBetween(preview[0], end) <= 5,
+      );
+      ends =
+        extended === -1
+          ? [...ends, preview[0], tip]
+          : ends.map((end, i) => (i === extended ? tip : end));
     }
-    if (!chainStart || !chainEnd) return [];
+    if (ends.length === 0) return [];
     return otherPaths.filter((p) => {
       if (drawer.mergedPathIds.includes(p.id)) return false;
       if (p.segments.length === 0) return false;
-      const otherStart = p.segments[0].path.coordinates[0];
-      const otherEnd = p.segments.at(-1)!.path.coordinates.at(-1)!;
-      return (
-        metersBetween(chainStart, otherStart) <= MERGE_TOLERANCE_METERS ||
-        metersBetween(chainStart, otherEnd) <= MERGE_TOLERANCE_METERS ||
-        metersBetween(chainEnd, otherStart) <= MERGE_TOLERANCE_METERS ||
-        metersBetween(chainEnd, otherEnd) <= MERGE_TOLERANCE_METERS
+      const otherEnds = freeEnds(
+        p.segments.map((segment) => ({
+          coordinates: segment.path.coordinates,
+        })),
+      );
+      return ends.some((end) =>
+        otherEnds.some(
+          (other) =>
+            metersBetween(end, other.position) <= MERGE_TOLERANCE_METERS,
+        ),
       );
     });
   }, [
@@ -333,7 +342,6 @@ export function LocalPathForm({
         segment,
         index,
         length: segmentLengths[index] ?? 0,
-        isOuter: index === 0 || index === drawer.segments.length - 1,
       })),
     [drawer.segments, segmentLengths],
   );
@@ -355,9 +363,8 @@ export function LocalPathForm({
     [selectedSegmentIds],
   );
 
-  // Raccourci clavier : Delete/Backspace supprime le segment sélectionné
-  // (si autorisé — `removeSegment` n'accepte que les extrémités). Ignoré quand
-  // la saisie est dans un champ de formulaire.
+  // Raccourci clavier : Delete/Backspace supprime le segment sélectionné.
+  // Ignoré quand la saisie est dans un champ de formulaire.
   const { selectedSegmentId, removeSegment } = drawer;
   useEffect(() => {
     if (!selectedSegmentId) return;
@@ -381,24 +388,17 @@ export function LocalPathForm({
 
   const isEdit = Boolean(initial);
 
-  // Une portion (segments cochés contigus, touchant une extrémité) peut être
-  // retirée du chemin sans le scinder en deux.
+  // Les segments cochés peuvent être retirés du chemin, ou détachés dans un
+  // nouveau chemin s'il en reste au moins un.
   const portion = useMemo(() => {
     const indices = new Set<number>();
     drawer.segments.forEach((s, i) => {
       if (selectedSegmentIds.has(s.id)) indices.add(i);
     });
-    const sorted = [...indices];
-    const first = sorted[0];
-    const last = sorted.at(-1);
-    const valid =
-      sorted.length > 0 &&
-      last! - first + 1 === sorted.length &&
-      (first === 0 || last === drawer.segments.length - 1);
     return {
       indices,
-      canRemove: valid,
-      canDefuse: valid && sorted.length < drawer.segments.length,
+      canRemove: indices.size > 0,
+      canDefuse: indices.size > 0 && indices.size < drawer.segments.length,
     };
   }, [drawer.segments, selectedSegmentIds]);
 
@@ -408,11 +408,27 @@ export function LocalPathForm({
     setCheckedSegmentIds(new Set());
   }
 
+  // Une voie qualifiée, peut-être publiée, ne peut pas redevenir incomplète.
+  function notifyIncompleteQualified(): boolean {
+    const missing = missingRequiredFields({
+      classement,
+      numero: parseNumero(numero),
+    });
+    if (initial?.statut !== LocalPathStatus.QUALIFIEE || missing.length === 0) {
+      return false;
+    }
+    notifyError(
+      `Champ obligatoire pour une voie qualifiée : ${missing.join(", ")}.`,
+    );
+    return true;
+  }
+
   async function defuse() {
     if (!initial || !portion.canDefuse) return;
+    if (notifyIncompleteQualified()) return;
     const decision = await modals.confirmationModal({
       title: "Défusionner ces segments ?",
-      children: `Un nouveau chemin sans nom sera créé avec les ${portion.indices.size} segments sélectionnés. Ils seront retirés de ce chemin.`,
+      children: `Un nouveau chemin à qualifier, sans nom ni numéro, sera créé avec les ${portion.indices.size} segments sélectionnés. Ils seront retirés de ce chemin.`,
     });
     if (decision !== "yes") return;
 
@@ -420,7 +436,7 @@ export function LocalPathForm({
     const detached = validateLocalPathInput({
       nom: null,
       classement,
-      numero: 0,
+      numero: null,
       gestionnaire,
       dateDAffectation,
       commentaire: null,
@@ -429,7 +445,7 @@ export function LocalPathForm({
     const remaining = validateLocalPathInput({
       nom: nom.trim() || null,
       classement,
-      numero: Number(numero),
+      numero: parseNumero(numero),
       gestionnaire,
       dateDAffectation,
       commentaire: commentaire.trim() || null,
@@ -485,12 +501,11 @@ export function LocalPathForm({
   }
 
   function submit() {
-    const parsedNumero = Number(numero);
-
+    if (notifyIncompleteQualified()) return;
     const validation = validateLocalPathInput({
       nom: nom.trim() || null,
       classement,
-      numero: parsedNumero,
+      numero: parseNumero(numero),
       gestionnaire,
       dateDAffectation,
       commentaire: commentaire.trim() || null,
@@ -536,9 +551,18 @@ export function LocalPathForm({
             value: drawer.mergedPathIds.length,
           });
         }
-        toast("Voie enregistrée avec succès.", VariantType.SUCCESS, {
-          duration: 5000,
-        });
+        const missing = missingRequiredFields(validation.data);
+        if (missing.length > 0) {
+          toast(
+            `Voie enregistrée, à qualifier. À renseigner avant publication : ${missing.join(", ")}.`,
+            VariantType.INFO,
+            { duration: 8000 },
+          );
+        } else {
+          toast("Voie enregistrée avec succès.", VariantType.SUCCESS, {
+            duration: 5000,
+          });
+        }
         router.push(`/${codeCommune}/voies-locales`);
       } catch {
         notifyError("L'enregistrement a échoué.");
@@ -581,6 +605,11 @@ export function LocalPathForm({
     });
   }
 
+  const missingFields = missingRequiredFields({
+    classement,
+    numero: parseNumero(numero),
+  });
+
   return (
     <>
       <form
@@ -612,11 +641,10 @@ export function LocalPathForm({
             label="Classement"
             className={styles.pathType}
             options={CLASSEMENT_OPTIONS}
-            value={classement}
+            value={classement ?? undefined}
             onChange={(e) =>
               setClassement(
-                (e.target.value as LocalPathClassement) ??
-                  LocalPathClassement.CHEMIN_RURAL,
+                e.target.value ? (e.target.value as LocalPathClassement) : null,
               )
             }
             disabled={pending}
@@ -632,8 +660,18 @@ export function LocalPathForm({
             value={numero}
             onChange={(e) => setNumero(e.target.value)}
             disabled={pending}
+            aria-describedby={
+              missingFields.length > 0 ? "local-path-missing-fields" : undefined
+            }
           />
         </div>
+        {missingFields.length > 0 && (
+          <p id="local-path-missing-fields" className={styles.missingFields}>
+            À renseigner avant publication : {missingFields.join(", ")}.
+            {initial?.statut !== LocalPathStatus.QUALIFIEE &&
+              " Sans cela, la voie reste à qualifier."}
+          </p>
+        )}
 
         <Select
           label="Gestionnaire"
@@ -713,27 +751,23 @@ export function LocalPathForm({
                       Édition multiple ({selectedSegmentIds.size})
                     </Button>
 
-                    <HintWhenDisabled
-                      hint={!portion.canRemove ? PORTION_HINT : null}
+                    <Button
+                      type="button"
+                      size="small"
+                      color="error"
+                      variant="secondary"
+                      icon={<span className="material-icons">delete</span>}
+                      onClick={removePortion}
+                      disabled={pending || !portion.canRemove}
                     >
-                      <Button
-                        type="button"
-                        size="small"
-                        color="error"
-                        variant="secondary"
-                        icon={<span className="material-icons">delete</span>}
-                        onClick={removePortion}
-                        disabled={pending || !portion.canRemove}
-                      >
-                        Supprimer
-                      </Button>
-                    </HintWhenDisabled>
+                      Supprimer
+                    </Button>
                     <HintWhenDisabled
                       hint={
                         !isEdit
                           ? "Enregistrez le chemin avant de défusionner."
                           : !portion.canDefuse
-                            ? PORTION_HINT
+                            ? DEFUSE_ALL_HINT
                             : null
                       }
                     >
@@ -755,7 +789,7 @@ export function LocalPathForm({
                 )}
               </>
             }
-            renderItem={({ segment: seg, index: i, length, isOuter }, ctx) => (
+            renderItem={({ segment: seg, index: i, length }, ctx) => (
               <div
                 className={styles.segmentItem}
                 onMouseEnter={ctx.onMouseEnter}
@@ -807,17 +841,8 @@ export function LocalPathForm({
                   variant="tertiary"
                   className={styles.segmentRemove}
                   onClick={() => drawer.removeSegment(seg.id)}
-                  aria-label={
-                    isOuter
-                      ? `Supprimer le segment ${i + 1}`
-                      : "Seules les extrémités du chemin peuvent être supprimées"
-                  }
-                  title={
-                    isOuter
-                      ? undefined
-                      : "Seules les extrémités du chemin peuvent être supprimées"
-                  }
-                  disabled={pending || !isOuter}
+                  aria-label={`Supprimer le segment ${i + 1}`}
+                  disabled={pending}
                   icon={<span className="material-icons">delete</span>}
                 />
               </div>

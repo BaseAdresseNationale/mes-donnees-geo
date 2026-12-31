@@ -12,7 +12,10 @@ import {
 export interface LocalPathSegmentInput {
   path: GeoJSON.LineString;
   source: LocalPathSource;
-  /** Cleabs BD TOPO séparées par des virgules (segment manuel aimanté). */
+  /**
+   * Cleabs BD TOPO séparées par des virgules (segment BD TOPO ou manuel aimanté), ou
+   * identifiant du libellé cadastral (segment cadastre).
+   */
   sourceRef: string | null;
   type: LocalPathType;
   revetement: LocalPathRevetement;
@@ -25,8 +28,10 @@ export interface LocalPathSegmentInput {
 
 export interface LocalPathInput {
   nom: string | null;
-  classement: LocalPathClassement;
-  numero: number;
+  /** `null` : la voie reste à qualifier. */
+  classement: LocalPathClassement | null;
+  /** `null` : la voie reste à qualifier. */
+  numero: number | null;
   gestionnaire: LocalPathGestionnaire | null;
   /** Date au format YYYY-MM-DD. */
   dateDAffectation: string;
@@ -35,12 +40,10 @@ export interface LocalPathInput {
 }
 
 export type ValidationResult =
-  | { ok: true; data: LocalPathInput }
-  | { ok: false; error: string };
+  { ok: true; data: LocalPathInput } | { ok: false; error: string };
 
 type SegmentValidationResult =
-  | { ok: true; data: LocalPathSegmentInput }
-  | { ok: false; error: string };
+  { ok: true; data: LocalPathSegmentInput } | { ok: false; error: string };
 
 const CLASSEMENT_VALUES = new Set<string>(Object.values(LocalPathClassement));
 const TYPE_VALUES = new Set<string>(Object.values(LocalPathType));
@@ -58,7 +61,8 @@ const NAME_MAX_LENGTH = 200;
 const COMMENTAIRE_MAX_LENGTH = 2000;
 const SOURCE_VALUES = new Set<string>(Object.values(LocalPathSource));
 const SOURCE_REF_MAX_LENGTH = 2000;
-const SOURCE_REF_PATTERN = /^[A-Za-z0-9]{1,64}(,[A-Za-z0-9]{1,64})*$/;
+// Cleabs BD TOPO ("TRONROUT0000…") ou identifiant de libellé cadastral ("Objet_1437565").
+const SOURCE_REF_PATTERN = /^[A-Za-z0-9_-]{1,64}(,[A-Za-z0-9_-]{1,64})*$/;
 
 function isIsoDate(v: unknown): v is string {
   if (typeof v !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return false;
@@ -245,23 +249,29 @@ export function validateLocalPathInput(body: unknown): ValidationResult {
   }
 
   // classement
-  if (
-    typeof b.classement !== "string" ||
-    !CLASSEMENT_VALUES.has(b.classement)
-  ) {
-    return { ok: false, error: "classement invalide ou manquant." };
+  let classement: LocalPathClassement | null = null;
+  if (b.classement !== undefined && b.classement !== null) {
+    if (
+      typeof b.classement !== "string" ||
+      !CLASSEMENT_VALUES.has(b.classement)
+    ) {
+      return { ok: false, error: "classement invalide." };
+    }
+    classement = b.classement as LocalPathClassement;
   }
-  const classement = b.classement as LocalPathClassement;
 
   // numero
-  if (
-    typeof b.numero !== "number" ||
-    !Number.isInteger(b.numero) ||
-    b.numero < 0
-  ) {
-    return { ok: false, error: "numero invalide ou manquant." };
+  let numero: number | null = null;
+  if (b.numero !== undefined && b.numero !== null) {
+    if (
+      typeof b.numero !== "number" ||
+      !Number.isInteger(b.numero) ||
+      b.numero < 0
+    ) {
+      return { ok: false, error: "numéro invalide." };
+    }
+    numero = b.numero;
   }
-  const numero = b.numero;
 
   // gestionnaire
   let gestionnaire: LocalPathGestionnaire | null = null;

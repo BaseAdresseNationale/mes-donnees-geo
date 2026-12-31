@@ -1,4 +1,4 @@
-import type { AssembledLocalPathResponse } from "./types";
+import type { LocalPathImportPreview } from "./types";
 
 function waitForNextPoll(signal: AbortSignal): Promise<void> {
   return new Promise((resolve, reject) => {
@@ -18,7 +18,7 @@ function waitForNextPoll(signal: AbortSignal): Promise<void> {
 export async function loadBdTopoPreview(
   signal: AbortSignal,
   onSuccess?: (jobId: string, count: number) => void,
-): Promise<AssembledLocalPathResponse[]> {
+): Promise<LocalPathImportPreview> {
   const response = await fetch("/api/voies-locales/import/bd-topo", {
     signal,
     cache: "no-store",
@@ -45,11 +45,11 @@ export async function loadBdTopoPreview(
       );
     }
     if (status.status === "succeeded") {
-      if (!Array.isArray(status.result)) {
+      if (!Array.isArray(status.result?.paths)) {
         throw new Error("Résultat de reconstitution invalide.");
       }
       signal.throwIfAborted();
-      onSuccess?.(job.jobId, status.result.length);
+      onSuccess?.(job.jobId, status.result.paths.length);
       return status.result;
     }
     await waitForNextPoll(signal);

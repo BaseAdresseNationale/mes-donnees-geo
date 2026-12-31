@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireSession } from "@/lib/auth/session";
-import { getLocalPaths } from "@/lib/db/voies-locales";
-import { LocalPathStatus } from "@/generated/prisma/client";
+import { getQualifiedLocalPaths } from "@/lib/db/voies-locales";
 import { buildExportRows, toGeoJson } from "@/lib/export/voies-locales-export";
 
 export async function GET(): Promise<Response> {
@@ -12,9 +11,7 @@ export async function GET(): Promise<Response> {
     return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
   }
 
-  const paths = await getLocalPaths(session.communeInsee, {
-    statut: LocalPathStatus.QUALIFIEE,
-  });
+  const paths = await getQualifiedLocalPaths(session.communeInsee);
   const geojson = toGeoJson(buildExportRows(paths));
 
   return new Response(JSON.stringify(geojson), {

@@ -1,8 +1,10 @@
 import "server-only";
-import { LocalPathStatus } from "@/generated/prisma/client";
 import type { Prisma } from "@/generated/prisma/client";
 import { prisma } from "./prisma";
-import { getDeletedLocalPathsWithReason, getLocalPaths } from "./voies-locales";
+import {
+  getDeletedLocalPathsWithReason,
+  getQualifiedLocalPaths,
+} from "./voies-locales";
 import {
   buildExportRows,
   toCsv,
@@ -44,7 +46,7 @@ async function computeForCommune(codeCommune: string): Promise<{
   published: Map<string, PublishedEntry>;
 }> {
   const [qualified, published] = await Promise.all([
-    getLocalPaths(codeCommune, { statut: LocalPathStatus.QUALIFIEE }),
+    getQualifiedLocalPaths(codeCommune),
     getPublishedState(codeCommune),
   ]);
   const currentIds = new Set(qualified.map((p) => p.id));

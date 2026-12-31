@@ -186,6 +186,11 @@
   color: #0063cb;
 }
 
+.classementMissing {
+  background: #fee7fc;
+  color: #6e2e63;
+}
+
 .warningIcon {
   display: inline-flex;
   align-items: center;

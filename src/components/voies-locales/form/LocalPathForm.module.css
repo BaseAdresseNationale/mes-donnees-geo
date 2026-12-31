@@ -42,6 +42,12 @@
   }
 }
 
+.missingFields {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: #6e2e63;
+}
+
 .textareaField {
   display: flex;
   flex-direction: column;

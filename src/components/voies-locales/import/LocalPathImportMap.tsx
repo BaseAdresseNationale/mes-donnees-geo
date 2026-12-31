@@ -14,6 +14,7 @@ import type { Feature, FeatureCollection, LineString } from "geojson";
 import {
   LocalPathClassement,
   CLASSEMENT_COLORS,
+  UNCLASSIFIED_COLOR,
 } from "@/components/voies-locales/types";
 import { ClassementLegend } from "@/components/voies-locales/MapLegend";
 import type { AssembledLocalPathResponse } from "./types";
@@ -32,13 +33,13 @@ const CLASSEMENT_COLOR_MATCH: ExpressionSpecification = [
     classement,
     color,
   ]),
-  "#8a5a2b",
+  UNCLASSIFIED_COLOR,
 ] as unknown as ExpressionSpecification;
 
 type SegmentProperties = {
   key: string;
   label: string;
-  classement: LocalPathClassement;
+  classement: LocalPathClassement | null;
   source: string;
   alreadyImported: boolean;
 };
@@ -150,7 +151,9 @@ export function LocalPathImportMap({
 
   return (
     <>
-      <ClassementLegend />
+      <ClassementLegend
+        withUnclassified={importable.some((p) => !p.classement)}
+      />
       <Source
         id={`${SOURCE_ID}-already`}
         type="geojson"
