@@ -19,7 +19,8 @@ export interface AssembledLocalPathResponse {
   key: string;
   numero: number | null;
   nom: string | null;
-  classement: LocalPathClassement;
+  /** `null` : le cadastre ne donne pas le statut du chemin, la commune devra le renseigner. */
+  classement: LocalPathClassement | null;
   segments: ImportSegmentResponse[];
   longueur: number;
   alreadyImported: boolean;

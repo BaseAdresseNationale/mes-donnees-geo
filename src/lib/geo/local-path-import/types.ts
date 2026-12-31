@@ -13,7 +13,8 @@ export interface CadastralLabel {
   numero: number | null;
   nom: string | null;
   libelle: string;
-  classement: LocalPathClassement;
+  /** `null` : le plan ne dit pas si le chemin est rural ou communal. */
+  classement: LocalPathClassement | null;
   /** Libellé réduit à un mot ("Chemin" ou "rural") : simple indice de localisation. */
   fragment?: boolean;
   /** Identifiant de l'objet cadastral (ex. "Objet_1437565"), propre à un millésime. */
@@ -30,7 +31,7 @@ export interface Voie {
    * numéro), à défaut `classement||mots du nom` ou `classement|anonyme|libellé`.
    */
   key: string;
-  classement: LocalPathClassement;
+  classement: LocalPathClassement | null;
   numero: number | null;
   /** Noms relevés, du plus fréquent au moins fréquent. */
   noms: string[];
@@ -64,7 +65,8 @@ export interface AssembledLocalPath {
   key: string;
   numero: number | null;
   nom: string | null;
-  classement: LocalPathClassement;
+  /** `null` : à renseigner par la commune. */
+  classement: LocalPathClassement | null;
   segments: AssembledSegment[];
   /** Part (0..1) du filaire cadastral longée par le tracé ; `null` sans libellé cadastral. */
   couverture: number | null;

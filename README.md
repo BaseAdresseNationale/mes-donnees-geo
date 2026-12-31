@@ -67,10 +67,14 @@ tronçons qui portent son nom). **Chaque segment porte son propre tracé**
 
 Modèle métier :
 
-- `LocalPath` : `id` (UUID v4) · `codeInsee` · `statut` (`draft` / `published` /
-  `certified`) · `nom?` · `classement` (`chemin_rural` / `voie_communale`) ·
-  `numero` · `dateDAffectation` (date, obligatoire, défaut = jour de création) ·
-  `commentaire?` · `segments: LocalPathSegment[]`
+- `LocalPath` : `id` (UUID v4) · `codeInsee` · `statut` (`a_qualifier` /
+  `qualifiee`) · `nom?` · `classement?` (`chemin_rural` / `voie_communale`) ·
+  `numero?` · `dateDAffectation` (date, obligatoire, défaut = jour de création) ·
+  `commentaire?` · `segments: LocalPathSegment[]`. `classement` et `numero` ne peuvent
+  manquer qu'à une voie `a_qualifier` (contrainte `local_paths_qualifiee_complete`) :
+  seules les voies `qualifiee` sont publiées et exportées, avec ces deux champs
+  obligatoires. Une voie enregistrée avec les deux devient `qualifiee`, et ne peut plus
+  les perdre.
 - `LocalPathSegment` : `path: GeoJSON.LineString` · `ordre` · `type`
   (`chemin` / `impasse` / `tronçon` / `sentier` / `place` / `rue`, défaut
   `tronçon`) · `revetement` (`Revêtu` / `Empierré` / `Non revêtu`) · `etat`
@@ -133,9 +137,19 @@ chaque étape leur attribue ce que les précédentes n'ont pas trouvé :
 3. ceux que la BD TOPO nomme « chemin rural » ou « VC », quitte à créer une voie ;
 4. le tracé cadastral, là où OpenStreetMap confirme un chemin (`cadastre-tracing.ts`).
 
+Les chemins que le cadastre nomme sans dire s'ils sont ruraux ou communaux (« Chemin de la
+Brasque ») sont proposés à part, sans classement et non sélectionnés : certains peuvent être
+privés. Ils viennent après toutes les voies classées et ne prennent que des tronçons BD TOPO
+restés libres, hors départementales (`matchUnclassified`). Les chemins d'exploitation,
+départementaux ou de halage sont exclus.
+
 Une voie qui change de nom en chemin reste entière, mais des noms différents que rien ne
 relie sur le terrain donnent des voies distinctes, même si le cadastre leur attribue le
 même numéro (`splitDistinctVoies`).
+
+Une voie sans numéro au cadastre prend celui que porte l'essentiel de ses tronçons BD TOPO
+(« VC 12 »), à défaut elle est importée sans numéro : aucun n'est inventé, c'est à la
+commune de la numéroter.
 
 Tous les seuils sont dans `settings.ts`. Une voie qui suit une départementale est
 gardée mais signalée. Si OpenStreetMap ne répond pas, l'étape 4 est sautée : l'écran

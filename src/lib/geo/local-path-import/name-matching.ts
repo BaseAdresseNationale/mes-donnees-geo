@@ -2,7 +2,7 @@ import { LocalPathClassement } from "@/generated/prisma/browser";
 import { isLocalNetworkTroncon, type BdTopoTronconCandidate } from "../bd-topo";
 import { createBranchPruner } from "./branches";
 import { createYielder } from "./geometry";
-import { connectedComponents } from "./graph";
+import { connectedComponents, totalLength } from "./graph";
 import { classifyBdTopoName, parseLocalPathLabel } from "./labels";
 import {
   analyzeName,
@@ -118,13 +118,16 @@ export async function findTronconsByName(
 /**
  * Tronçons portant le nom de chaque voie, sans ses dessertes ni les morceaux homonymes d'un
  * autre hameau, qu'aucun libellé de la voie n'approche.
+ *
+ * @param candidates Tronçons attribuables, parmi tous ceux de la commune (`troncons`).
  */
 export async function matchByName(
   voies: Voie[],
   troncons: BdTopoTronconCandidate[],
+  candidates = troncons,
 ): Promise<TronconAssignment> {
   const pruneBranches = createBranchPruner(troncons);
-  const matches = await findTronconsByName(voies, troncons);
+  const matches = await findTronconsByName(voies, candidates);
   return new Map(
     [...matches].map(([voie, matched]) => [
       voie,
@@ -162,6 +165,23 @@ function identityFromNames(
     ) ??
     null;
   return numero === null && nom === null ? null : { classement, numero, nom };
+}
+
+/** Numéro que la BD TOPO donne à une voie, s'il est porté par la majeure partie du tracé. */
+export function bdTopoNumero({ classement, troncons }: Voie): number | null {
+  const lengths = new Map<number, number>();
+  for (const troncon of troncons) {
+    const identity = identityFromNames(troncon);
+    if (!identity || identity.classement !== classement) continue;
+    if (identity.numero === null) continue;
+    lengths.set(
+      identity.numero,
+      (lengths.get(identity.numero) ?? 0) + troncon.longueur,
+    );
+  }
+  const total = totalLength(troncons);
+  const main = [...lengths].find(([, length]) => length > total / 2);
+  return main?.[0] ?? null;
 }
 
 /**

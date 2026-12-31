@@ -8,6 +8,36 @@
   flex: 1;
 }
 
+.tabbed {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  overflow: hidden;
+  min-height: 0;
+  flex: 1;
+}
+
+.tabbed > .header {
+  padding: 0 0.75rem;
+}
+
+.tabs {
+  flex: 1;
+  min-height: 0;
+}
+
+.tabs :global(.c__tabs__list) {
+  flex-shrink: 0;
+  margin: 0 0.75rem;
+}
+
+.tabs :global(.c__tabs__panel) {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+
 .header {
   display: flex;
   flex-direction: column;
@@ -137,6 +167,11 @@
 .classementVoieCommunale {
   background: #e3e9ff;
   color: #0063cb;
+}
+
+.classementMissing {
+  background: #fee7fc;
+  color: #6e2e63;
 }
 
 .cadastreBadge,

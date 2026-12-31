@@ -81,6 +81,72 @@ describe("assembleLocalPaths", () => {
     });
   });
 
+  it("reprend le numéro de la BD TOPO à défaut du cadastre, sans en inventer", async () => {
+    const vc = { classement: LocalPathClassement.VOIE_COMMUNALE };
+    const paths = await assembleLocalPaths(
+      [
+        troncon("VC12", eastWest(5.6, 5.604), { names: ["VC 12"] }),
+        troncon("VC7", eastWest(5.62, 5.624), { names: ["VC 7"] }),
+        troncon("COURT", eastWest(5.64, 5.641), { names: ["VC 9"] }),
+        troncon("LONG", eastWest(5.641, 5.646)),
+      ],
+      [
+        label("Route du Lac", eastWest(5.6, 5.604), vc),
+        label("Route du Four", eastWest(5.62, 5.624), vc),
+        label("Route du Pont", eastWest(5.7, 5.704), {
+          ...vc,
+          numero: 7,
+          id: "Objet_1",
+        }),
+        label("Route du Col", eastWest(5.64, 5.646), vc),
+      ],
+      [line(...eastWest(5.7, 5.704))],
+    );
+
+    expect(
+      Object.fromEntries(paths.map((path) => [path.nom, path.numero])),
+    ).toEqual({
+      "Route du Lac": 12,
+      "Route du Four": null,
+      "Route du Pont": 7,
+      "Route du Col": null,
+    });
+  });
+
+  it("propose les chemins sans classement sur les seuls tronçons locaux restants", async () => {
+    const unclassified = { classement: null };
+    const paths = await assembleLocalPaths(
+      [
+        troncon("CLASSE", eastWest(5.6, 5.602), clos),
+        troncon("LIBRE", eastWest(5.62, 5.622)),
+        troncon("PAR_LE_NOM", eastWest(5.622, 5.624), {
+          names: ["Chemin de la Brasque"],
+        }),
+        troncon("DEPARTEMENTALE", eastWest(5.64, 5.642), {
+          classementAdministratif: "Départementale",
+        }),
+      ],
+      [
+        label("Chemin des Clos", eastWest(5.6, 5.602)),
+        label("Chemin du Four", eastWest(5.6, 5.602), unclassified),
+        label("Chemin de la Brasque", eastWest(5.62, 5.622), unclassified),
+        label("Chemin de Signes", eastWest(5.64, 5.642), unclassified),
+        label("Chemin de l'Hubac", eastWest(5.66, 5.662), unclassified),
+      ],
+      [line(...eastWest(5.66, 5.662))],
+    );
+
+    expect(summary(paths)).toEqual({
+      "CHEMIN_RURAL||clos": ["CLASSE"],
+      "SANS_CLASSEMENT||brasque": ["PAR_LE_NOM", "LIBRE"],
+    });
+    expect(paths[1]).toMatchObject({
+      classement: null,
+      numero: null,
+      nom: "Chemin de la Brasque",
+    });
+  });
+
   it("ne relie pas deux voies voisines aux noms proches", async () => {
     const paths = await assembleLocalPaths(
       [

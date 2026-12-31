@@ -1,8 +1,16 @@
 import { NextResponse } from "next/server";
 import { requireSession } from "@/lib/auth/session";
-import { softDeleteLocalPath, updateLocalPath } from "@/lib/db/voies-locales";
+import {
+  getLocalPathById,
+  softDeleteLocalPath,
+  updateLocalPath,
+} from "@/lib/db/voies-locales";
+import { missingRequiredFields } from "@/components/voies-locales/types";
 import { validateLocalPathInput } from "@/components/voies-locales/validation";
-import { LocalPathDeletionReason } from "@/generated/prisma/client";
+import {
+  LocalPathDeletionReason,
+  LocalPathStatus,
+} from "@/generated/prisma/client";
 
 interface RouteParams {
   params: Promise<{ pathId: string }>;
@@ -44,6 +52,19 @@ export async function PUT(
   const validation = validateLocalPathInput(body);
   if (!validation.ok) {
     return NextResponse.json({ error: validation.error }, { status: 422 });
+  }
+
+  const missing = missingRequiredFields(validation.data);
+  if (missing.length > 0) {
+    const existing = await getLocalPathById(session.communeInsee, pathId);
+    if (existing?.statut === LocalPathStatus.QUALIFIEE) {
+      return NextResponse.json(
+        {
+          error: `Champ obligatoire pour une voie qualifiée : ${missing.join(", ")}.`,
+        },
+        { status: 422 },
+      );
+    }
   }
 
   const updated = await updateLocalPath(

@@ -1,5 +1,5 @@
 import type {
-  LocalPath,
+  CompleteLocalPath,
   LocalPathClassement,
   LocalPathSegment,
 } from "@/components/voies-locales/types";
@@ -8,7 +8,7 @@ export type PublishedSegment = Omit<LocalPathSegment, "id">;
 
 /** Voie telle que publiée : sans identifiants de segments ni champs techniques. */
 export type PublishedPath = Omit<
-  LocalPath,
+  CompleteLocalPath,
   "createdAt" | "updatedAt" | "statut" | "segments"
 > & { segments: PublishedSegment[] };
 

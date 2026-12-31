@@ -84,6 +84,11 @@ export const JOIN_MAX_DISTANCE = COVERED_DISTANCE + 2 * SAMPLE_STEP;
 /** … de préférence à l'une de ses extrémités, si elle est aussi proche que cela. */
 export const JOIN_ENDPOINT_DISTANCE = 10;
 
+// --- Chemins sans classement -------------------------------------------------
+
+/** Au-delà de cette part déjà longée par une voie classée, c'est la même voie. */
+export const UNCLASSIFIED_MAX_KNOWN = 0.5;
+
 // --- Avertissements ----------------------------------------------------------
 
 /** Longueur sur un grand axe à partir de laquelle prévenir (en deçà : simple traversée). */

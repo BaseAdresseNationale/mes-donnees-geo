@@ -35,6 +35,7 @@ import {
   CLASSEMENT_LABELS,
   DELETION_REASON_LABELS,
   GESTIONNAIRE_LABELS,
+  missingRequiredFields,
 } from "../types";
 import {
   LocalPathClassement,
@@ -42,6 +43,7 @@ import {
   LocalPathGestionnaire,
   LocalPathRevetement,
   LocalPathSource,
+  LocalPathStatus,
   LocalPathType,
   LocalPathEtat,
 } from "@/generated/prisma/browser";
@@ -145,6 +147,11 @@ function DeletionReasonPrompt({
   );
 }
 
+// Un champ vide n'est pas le numéro 0 : la voie reste à qualifier.
+function parseNumero(value: string): number | null {
+  return value.trim() === "" ? null : Number(value);
+}
+
 async function readError(res: Response, fallback: string): Promise<string> {
   const body = (await res.json().catch(() => null)) as {
     error?: string;
@@ -168,8 +175,8 @@ export function LocalPathForm({
     toast(message, VariantType.ERROR, { duration: 8000 });
 
   const [nom, setNom] = useState(initial?.nom ?? "");
-  const [classement, setClassement] = useState<LocalPathClassement>(
-    initial?.classement ?? LocalPathClassement.CHEMIN_RURAL,
+  const [classement, setClassement] = useState<LocalPathClassement | null>(
+    initial ? (initial.classement ?? null) : LocalPathClassement.CHEMIN_RURAL,
   );
   const [numero, setNumero] = useState(
     initial?.numero !== undefined ? String(initial.numero) : "",
@@ -401,11 +408,27 @@ export function LocalPathForm({
     setCheckedSegmentIds(new Set());
   }
 
+  // Une voie qualifiée, peut-être publiée, ne peut pas redevenir incomplète.
+  function notifyIncompleteQualified(): boolean {
+    const missing = missingRequiredFields({
+      classement,
+      numero: parseNumero(numero),
+    });
+    if (initial?.statut !== LocalPathStatus.QUALIFIEE || missing.length === 0) {
+      return false;
+    }
+    notifyError(
+      `Champ obligatoire pour une voie qualifiée : ${missing.join(", ")}.`,
+    );
+    return true;
+  }
+
   async function defuse() {
     if (!initial || !portion.canDefuse) return;
+    if (notifyIncompleteQualified()) return;
     const decision = await modals.confirmationModal({
       title: "Défusionner ces segments ?",
-      children: `Un nouveau chemin sans nom sera créé avec les ${portion.indices.size} segments sélectionnés. Ils seront retirés de ce chemin.`,
+      children: `Un nouveau chemin à qualifier, sans nom ni numéro, sera créé avec les ${portion.indices.size} segments sélectionnés. Ils seront retirés de ce chemin.`,
     });
     if (decision !== "yes") return;
 
@@ -413,7 +436,7 @@ export function LocalPathForm({
     const detached = validateLocalPathInput({
       nom: null,
       classement,
-      numero: 0,
+      numero: null,
       gestionnaire,
       dateDAffectation,
       commentaire: null,
@@ -422,7 +445,7 @@ export function LocalPathForm({
     const remaining = validateLocalPathInput({
       nom: nom.trim() || null,
       classement,
-      numero: Number(numero),
+      numero: parseNumero(numero),
       gestionnaire,
       dateDAffectation,
       commentaire: commentaire.trim() || null,
@@ -478,12 +501,11 @@ export function LocalPathForm({
   }
 
   function submit() {
-    const parsedNumero = Number(numero);
-
+    if (notifyIncompleteQualified()) return;
     const validation = validateLocalPathInput({
       nom: nom.trim() || null,
       classement,
-      numero: parsedNumero,
+      numero: parseNumero(numero),
       gestionnaire,
       dateDAffectation,
       commentaire: commentaire.trim() || null,
@@ -529,9 +551,18 @@ export function LocalPathForm({
             value: drawer.mergedPathIds.length,
           });
         }
-        toast("Voie enregistrée avec succès.", VariantType.SUCCESS, {
-          duration: 5000,
-        });
+        const missing = missingRequiredFields(validation.data);
+        if (missing.length > 0) {
+          toast(
+            `Voie enregistrée, à qualifier. À renseigner avant publication : ${missing.join(", ")}.`,
+            VariantType.INFO,
+            { duration: 8000 },
+          );
+        } else {
+          toast("Voie enregistrée avec succès.", VariantType.SUCCESS, {
+            duration: 5000,
+          });
+        }
         router.push(`/${codeCommune}/voies-locales`);
       } catch {
         notifyError("L'enregistrement a échoué.");
@@ -574,6 +605,11 @@ export function LocalPathForm({
     });
   }
 
+  const missingFields = missingRequiredFields({
+    classement,
+    numero: parseNumero(numero),
+  });
+
   return (
     <>
       <form
@@ -605,11 +641,10 @@ export function LocalPathForm({
             label="Classement"
             className={styles.pathType}
             options={CLASSEMENT_OPTIONS}
-            value={classement}
+            value={classement ?? undefined}
             onChange={(e) =>
               setClassement(
-                (e.target.value as LocalPathClassement) ??
-                  LocalPathClassement.CHEMIN_RURAL,
+                e.target.value ? (e.target.value as LocalPathClassement) : null,
               )
             }
             disabled={pending}
@@ -625,8 +660,18 @@ export function LocalPathForm({
             value={numero}
             onChange={(e) => setNumero(e.target.value)}
             disabled={pending}
+            aria-describedby={
+              missingFields.length > 0 ? "local-path-missing-fields" : undefined
+            }
           />
         </div>
+        {missingFields.length > 0 && (
+          <p id="local-path-missing-fields" className={styles.missingFields}>
+            À renseigner avant publication : {missingFields.join(", ")}.
+            {initial?.statut !== LocalPathStatus.QUALIFIEE &&
+              " Sans cela, la voie reste à qualifier."}
+          </p>
+        )}
 
         <Select
           label="Gestionnaire"

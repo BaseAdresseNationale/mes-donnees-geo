@@ -28,8 +28,10 @@ export interface LocalPathSegmentInput {
 
 export interface LocalPathInput {
   nom: string | null;
-  classement: LocalPathClassement;
-  numero: number;
+  /** `null` : la voie reste à qualifier. */
+  classement: LocalPathClassement | null;
+  /** `null` : la voie reste à qualifier. */
+  numero: number | null;
   gestionnaire: LocalPathGestionnaire | null;
   /** Date au format YYYY-MM-DD. */
   dateDAffectation: string;
@@ -247,23 +249,29 @@ export function validateLocalPathInput(body: unknown): ValidationResult {
   }
 
   // classement
-  if (
-    typeof b.classement !== "string" ||
-    !CLASSEMENT_VALUES.has(b.classement)
-  ) {
-    return { ok: false, error: "classement invalide ou manquant." };
+  let classement: LocalPathClassement | null = null;
+  if (b.classement !== undefined && b.classement !== null) {
+    if (
+      typeof b.classement !== "string" ||
+      !CLASSEMENT_VALUES.has(b.classement)
+    ) {
+      return { ok: false, error: "classement invalide." };
+    }
+    classement = b.classement as LocalPathClassement;
   }
-  const classement = b.classement as LocalPathClassement;
 
   // numero
-  if (
-    typeof b.numero !== "number" ||
-    !Number.isInteger(b.numero) ||
-    b.numero < 0
-  ) {
-    return { ok: false, error: "numero invalide ou manquant." };
+  let numero: number | null = null;
+  if (b.numero !== undefined && b.numero !== null) {
+    if (
+      typeof b.numero !== "number" ||
+      !Number.isInteger(b.numero) ||
+      b.numero < 0
+    ) {
+      return { ok: false, error: "numéro invalide." };
+    }
+    numero = b.numero;
   }
-  const numero = b.numero;
 
   // gestionnaire
   let gestionnaire: LocalPathGestionnaire | null = null;

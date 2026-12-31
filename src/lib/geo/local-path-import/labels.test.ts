@@ -4,6 +4,7 @@ import {
   classifyBdTopoName,
   isRuralPathFragment,
   isRuralPathLabel,
+  isUnclassifiedPathLabel,
   isVoieCommunaleLabel,
   normalizePartsOrder,
   parseLocalPathLabel,
@@ -201,6 +202,51 @@ describe("parseLocalPathLabel (commune 74183)", () => {
       numero: null,
       nom: null,
     });
+  });
+});
+
+describe("chemins sans classement", () => {
+  it.each([
+    ["Chemin de la Brasque", true],
+    ["Ancien chemin de Saint-Zacharie", true],
+    ["Sentier Guillaume Apollinaire", true],
+    ["Chemin rural dit des Clos", false],
+    ["Chemin de Guillard (VCN-207)", false],
+    ["Chemin", false],
+    ["Route de Nans", false],
+    ["Chemin d'exploitation", false],
+    ["Chemin d'expl.", false],
+    ["Chemin départemental n.907 d'Annemasse", false],
+    ["Chemin de Grande Communication n°2 de Gémenos", false],
+    ["Chemin d'intérêt Commun n°30 de Gémenos", false],
+    ["Chemin de halage", false],
+    ["Chemin de fer de Tours", false],
+  ])("« %s » → %s", (label, expected) => {
+    expect(isUnclassifiedPathLabel(label.split(" "))).toBe(expected);
+  });
+
+  it.each([
+    ["Chemin de la Mine", null, "Chemin de la Mine"],
+    ["Chemin dit des Excursionnistes", null, "Chemin des Excursionnistes"],
+    ["Lilas des Chemin", null, "Chemin des Lilas"],
+    ["Communal du Chemin Chemin du Communal", null, "Chemin du Communal"],
+    [
+      "des chemin de la Ferme du Chateau",
+      null,
+      "chemin de la Ferme du Chateau",
+    ],
+    ["Chemin de la Ravoire ( Eglise )", null, "Chemin de la Ravoire"],
+    [
+      "Chemin Vicinal Ordinaire N.18 de Verdevant",
+      18,
+      "Chemin Vicinal Ordinaire de Verdevant",
+    ],
+    ["Ancien Chemin Vicinal N.34", 34, null],
+    ["Ancien Chemin", null, null],
+    ["Chemin des", null, null],
+  ])("lit « %s »", (label, numero, nom) => {
+    const parts = normalizePartsOrder(label.split(" "), null);
+    expect(parseLocalPathLabel(parts, null)).toEqual({ numero, nom });
   });
 });
 

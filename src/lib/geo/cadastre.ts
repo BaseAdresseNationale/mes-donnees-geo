@@ -4,6 +4,7 @@ import { LocalPathClassement } from "@/generated/prisma/browser";
 import {
   isRuralPathFragment,
   isRuralPathLabel,
+  isUnclassifiedPathLabel,
   isVoieCommunaleLabel,
   normalizePartsOrder,
   parseLocalPathLabel,
@@ -51,7 +52,8 @@ export interface CadastralRuralPathProperties {
 }
 
 export interface CadastralLocalPathProperties extends CadastralRuralPathProperties {
-  classement: LocalPathClassement;
+  /** `null` : le plan nomme un chemin sans dire s'il est rural ou communal. */
+  classement: LocalPathClassement | null;
 }
 
 // Codes commune DOM (971-978, 986-988) sur 3 chiffres, sinon 2 (dont Corse "2A"/"2B").
@@ -116,14 +118,17 @@ export class CadastreService {
   /**
    * Habillage cadastral (zoncommuni) dont le libellé désigne un chemin rural ou une voie
    * communale, en un seul téléchargement.
+   *
+   * @param options.includeUnclassified Ajoute les chemins dont le libellé ne dit pas le statut.
    */
   public static async findLocalPathToponymsForCommune(
     codeCommune: string,
+    { includeUnclassified = false }: { includeUnclassified?: boolean } = {},
   ): Promise<Feature<LineString, CadastralLocalPathProperties>[]> {
     const { features } = await this.fetchZonCommuni(codeCommune);
 
     const collect = (
-      classement: LocalPathClassement,
+      classement: LocalPathClassement | null,
       isMatch: (parts: string[] | undefined) => boolean,
       isFragment: (parts: string[]) => boolean = () => false,
     ): Feature<LineString, CadastralLocalPathProperties>[] =>
@@ -160,6 +165,7 @@ export class CadastreService {
         // Un libellé ne compte qu'une fois : le chemin rural prime en cas d'ambiguïté.
         (parts) => isVoieCommunaleLabel(parts) && !isRuralPathLabel(parts),
       ),
+      ...(includeUnclassified ? collect(null, isUnclassifiedPathLabel) : []),
     ];
   }
 }

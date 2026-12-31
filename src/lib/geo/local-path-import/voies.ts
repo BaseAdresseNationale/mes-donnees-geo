@@ -6,16 +6,17 @@ import { SAME_NUMBER_MAX_GAP, SAME_NUMBER_NAME_MIN } from "./settings";
 import type { CadastralLabel, Voie } from "./types";
 
 export interface VoieIdentity {
-  classement: LocalPathClassement;
+  classement: LocalPathClassement | null;
   numero: number | null;
   nom: string | null;
 }
 
 /** Clé d'une voie : son numéro s'il est connu, à défaut son nom. */
 function voieKey({ classement, numero, nom }: VoieIdentity): string {
+  const prefix = classement ?? "SANS_CLASSEMENT";
   return numero !== null
-    ? `${classement}|${numero}`
-    : `${classement}||${nameKey(nom ?? "")}`;
+    ? `${prefix}|${numero}`
+    : `${prefix}||${nameKey(nom ?? "")}`;
 }
 
 export function createVoie(

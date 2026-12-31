@@ -16,6 +16,10 @@ import {
   LocalPathStatus,
   LocalPathClassement,
   CLASSEMENT_LABELS,
+  UNCLASSIFIED_LABEL,
+  classementLabel,
+  isCompleteLocalPath,
+  missingRequiredFields,
 } from "@/components/voies-locales/types";
 import type { PublicationOverview } from "@/lib/publication/types";
 import { trackEvent } from "@/lib/analytics/matomo";
@@ -76,19 +80,20 @@ const SORT_OPTIONS: LeftPanelSortOption<LocalPath>[] = [
   {
     key: "numero-asc",
     label: "Numéro croissant",
-    comparator: (a, b) => a.numero - b.numero,
+    comparator: (a, b) =>
+      (a.numero ?? Number.MAX_VALUE) - (b.numero ?? Number.MAX_VALUE),
   },
   {
     key: "numero-desc",
     label: "Numéro décroissant",
-    comparator: (a, b) => b.numero - a.numero,
+    comparator: (a, b) => (b.numero ?? -1) - (a.numero ?? -1),
   },
   {
     key: "type",
     label: "Type",
     comparator: (a, b) =>
-      CLASSEMENT_LABELS[a.classement].localeCompare(
-        CLASSEMENT_LABELS[b.classement],
+      classementLabel(a.classement).localeCompare(
+        classementLabel(b.classement),
         "fr",
       ),
   },
@@ -101,6 +106,7 @@ const SORT_OPTIONS: LeftPanelSortOption<LocalPath>[] = [
 
 const FILTER_GROUP_STATUS = "statut";
 const FILTER_GROUP_CLASSEMENT = "classement";
+const FILTER_UNCLASSIFIED = "SANS_CLASSEMENT";
 
 const FILTER_GROUPS = [
   {
@@ -114,10 +120,13 @@ const FILTER_GROUPS = [
   {
     id: FILTER_GROUP_CLASSEMENT,
     legend: "Type",
-    options: Object.values(LocalPathClassement).map((value) => ({
-      value,
-      label: CLASSEMENT_LABELS[value],
-    })),
+    options: [
+      ...Object.values(LocalPathClassement).map((value) => ({
+        value: value as string,
+        label: CLASSEMENT_LABELS[value],
+      })),
+      { value: FILTER_UNCLASSIFIED, label: UNCLASSIFIED_LABEL },
+    ],
   },
 ];
 
@@ -166,14 +175,14 @@ export function LocalPathList({
     () => new Set(publication.publishedPathIds),
     [publication.publishedPathIds],
   );
-  const hasPathsToQualify = useMemo(
-    () => localPaths.some((p) => p.statut === LocalPathStatus.A_QUALIFIER),
-    [localPaths],
-  );
-
   const isQualifiable = useCallback(
-    (p: LocalPath) => p.statut === LocalPathStatus.A_QUALIFIER,
+    (p: LocalPath) =>
+      p.statut === LocalPathStatus.A_QUALIFIER && isCompleteLocalPath(p),
     [],
+  );
+  const hasPathsToQualify = useMemo(
+    () => localPaths.some(isQualifiable),
+    [localPaths, isQualifiable],
   );
 
   const selection = useMemo(
@@ -245,7 +254,10 @@ export function LocalPathList({
     (path: LocalPath) => {
       if (statusFilters.size > 0 && !statusFilters.has(path.statut))
         return false;
-      if (classementFilters.size > 0 && !classementFilters.has(path.classement))
+      if (
+        classementFilters.size > 0 &&
+        !classementFilters.has(path.classement ?? FILTER_UNCLASSIFIED)
+      )
         return false;
       return true;
     },
@@ -289,12 +301,17 @@ export function LocalPathList({
   }, [localPaths]);
 
   const getWarnings = (p: LocalPath): string[] => {
-    const trimmedName = p.nom?.trim();
-    if (!trimmedName) return ["Ce chemin n'a pas de nom."];
-    if ((nameOccurrences.get(trimmedName.toLocaleLowerCase()) ?? 0) > 1) {
-      return ["Ce nom est utilisé par plusieurs chemins."];
+    const warnings: string[] = [];
+    const missing = missingRequiredFields(p);
+    if (missing.length > 0) {
+      warnings.push(`À renseigner avant publication : ${missing.join(", ")}.`);
     }
-    return [];
+    const trimmedName = p.nom?.trim();
+    if (!trimmedName) warnings.push("Ce chemin n'a pas de nom.");
+    else if ((nameOccurrences.get(trimmedName.toLocaleLowerCase()) ?? 0) > 1) {
+      warnings.push("Ce nom est utilisé par plusieurs chemins.");
+    }
+    return warnings;
   };
 
   useLocalPathsListEffects({
@@ -384,14 +401,18 @@ export function LocalPathList({
             <span className={styles.itemContent}>
               <span className={styles.itemTitle}>
                 {p.nom?.trim() || "Chemin sans nom"}
-                <span className={styles.itemNumero}> n°{p.numero}</span>
+                <span className={styles.itemNumero}>
+                  {p.numero != null ? ` n°${p.numero}` : " sans numéro"}
+                </span>
               </span>
               <span className={styles.itemMeta}>
                 <span
-                  className={`${styles.classementBadge} ${CLASSEMENT_CLASS[p.classement]}`}
-                  title={CLASSEMENT_LABELS[p.classement]}
+                  className={`${styles.classementBadge} ${p.classement ? CLASSEMENT_CLASS[p.classement] : styles.classementMissing}`}
+                  title={classementLabel(p.classement)}
                 >
-                  {CLASSEMENT_ABBR[p.classement]}
+                  {p.classement
+                    ? CLASSEMENT_ABBR[p.classement]
+                    : UNCLASSIFIED_LABEL}
                 </span>
                 <span
                   className={`${styles.statusBadge} ${STATUS_CLASS[p.statut]}`}

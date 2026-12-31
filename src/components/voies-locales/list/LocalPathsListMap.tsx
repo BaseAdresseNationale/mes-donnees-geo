@@ -21,6 +21,7 @@ import type {
 import {
   LocalPathStatus,
   CLASSEMENT_COLORS,
+  UNCLASSIFIED_COLOR,
 } from "@/components/voies-locales/types";
 import { ClassementLegend } from "@/components/voies-locales/MapLegend";
 import styles from "./LocalPathsListMap.module.css";
@@ -72,14 +73,14 @@ const CLASSEMENT_COLOR_MATCH: ExpressionSpecification = [
     classement,
     color,
   ]),
-  "#4b4bcb",
+  UNCLASSIFIED_COLOR,
 ] as unknown as ExpressionSpecification;
 
 type SegmentProperties = {
   pathId: string;
   nom: string;
   statut: LocalPathStatus;
-  classement: string;
+  classement: string | null;
 };
 
 type HoverState = {
@@ -151,7 +152,7 @@ export function VoiesLocalesListMap({
               pathId: p.id,
               nom: p.nom ?? "",
               statut: p.statut,
-              classement: p.classement,
+              classement: p.classement ?? null,
             },
             geometry: seg.path,
           }),
@@ -219,7 +220,10 @@ export function VoiesLocalesListMap({
 
   return (
     <>
-      <ClassementLegend belowToolbar />
+      <ClassementLegend
+        belowToolbar
+        withUnclassified={localPaths.some((p) => !p.classement)}
+      />
       <Source id={SOURCE_ID} type="geojson" data={featureCollection}>
         <Layer
           {...({

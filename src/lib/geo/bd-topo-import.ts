@@ -43,14 +43,21 @@ export async function assembleForCommune(
 ): Promise<CommuneAssembly> {
   const [candidates, toponyms] = await Promise.all([
     BdTopoService.findTronconsForCommune(codeInsee),
-    CadastreService.findLocalPathToponymsForCommune(codeInsee),
+    CadastreService.findLocalPathToponymsForCommune(codeInsee, {
+      includeUnclassified: true,
+    }),
   ]);
   const labels = toponyms.map((feature) => ({
     path: feature.geometry,
     ...feature.properties,
     id: feature.id === undefined ? undefined : String(feature.id),
   }));
-  const osmWays = await findOsmWays(labels.map((label) => label.path));
+  // OSM ne sert qu'à confirmer le tracé des voies classées.
+  const osmWays = await findOsmWays(
+    labels
+      .filter((label) => label.classement !== null)
+      .map((label) => label.path),
+  );
   return {
     paths: await assembleLocalPaths(candidates, labels, osmWays ?? []),
     osmUnavailable: osmWays === null,

@@ -32,6 +32,13 @@ const OTHER_ROAD = new RegExp(
   "iu",
 );
 
+const PATH_WORD = /^(chemin|chin|chem|sentier)$/i;
+// Chemins qui ne peuvent pas être une voie communale ou un chemin rural : ils appartiennent
+// aux riverains (exploitation), au département ou à l'État.
+const FOREIGN_PATH = new RegExp(
+  `d['’]\\s?exp|d[ée]partement|grande\\s+communication|int[ée]r[êe]t|halage|${START}de\\s+fer${END}|${START}[CR]\\.?\\s?[DN]${END}`,
+  "iu",
+);
 const RURAL_KEYWORD = /^(chemin|chin|chem|ch|rural|c\.?r\.?)$/i;
 const VOIE_COMMUNALE_KEYWORD = /^(voie|communale|v\.?c\.?)$/i;
 const FRAGMENT_KEYWORD = /^(chemin|rural|c\.?r\.?)$/i;
@@ -73,6 +80,19 @@ export function isVoieCommunaleLabel(parts: string[] | undefined): boolean {
 }
 
 /**
+ * Chemin nommé par le cadastre sans dire s'il est rural ou communal ("Chemin de la Brasque") :
+ * la commune devra le qualifier.
+ */
+export function isUnclassifiedPathLabel(parts: string[] | undefined): boolean {
+  return (
+    wordsOf(parts ?? []).some((word) => PATH_WORD.test(word)) &&
+    !isRuralPathLabel(parts) &&
+    !isVoieCommunaleLabel(parts) &&
+    !FOREIGN_PATH.test(parts!.join(" "))
+  );
+}
+
+/**
  * Classement explicitement porté par un nom de tronçon BD TOPO ("CHE RURAL DIT DU CHABLE",
  * "Chemin rural…", "C.R. …", "VC 12", "Voie communale…"), ou `null`. Contrairement aux
  * libellés cadastraux, "Chemin" seul ne suffit pas : c'est un type de voie courant.
@@ -93,13 +113,13 @@ export function classifyBdTopoName(name: string): LocalPathClassement | null {
 // de commencer par lui) : on remet le tableau dans le bon sens avant de le parser.
 export function normalizePartsOrder(
   parts: string[],
-  classement: LocalPathClassement,
+  classement: LocalPathClassement | null,
 ): string[] {
   if (parts.length === 0) return parts;
   const isLeadWord = (word: string) =>
-    (classement === LocalPathClassement.CHEMIN_RURAL
-      ? RURAL_KEYWORD
-      : VOIE_COMMUNALE_KEYWORD
+    (classement === LocalPathClassement.VOIE_COMMUNALE
+      ? VOIE_COMMUNALE_KEYWORD
+      : RURAL_KEYWORD
     ).test(word);
   const startsWithLead = isLeadWord(
     parts[0].split(/\s+/).filter(Boolean)[0] ?? "",
@@ -118,7 +138,8 @@ function comparable(word: string): string {
   return plain === "rte" ? "route" : plain === "chem" ? "chemin" : plain;
 }
 
-// Un libellé répété ("Route du Lac Route du Lac") est réduit à son motif.
+// Un libellé répété ("Route du Lac Route du Lac") est réduit à son motif, y compris si la
+// répétition est à l'envers ("Communal du Chemin Chemin du Communal").
 function collapseRepetition(words: string[]): string[] {
   const keys = words.map(comparable);
   for (let period = 1; period <= words.length / 2; period++) {
@@ -127,6 +148,14 @@ function collapseRepetition(words: string[]): string[] {
       keys.every((key, i) => key === keys[i % period])
     ) {
       return words.slice(0, period);
+    }
+  }
+  const half = words.length / 2;
+  if (keys.every((key, i) => key === keys[keys.length - 1 - i])) {
+    if (Number.isInteger(half) && half > 1) {
+      return ROAD_TYPE.test(words[0])
+        ? words.slice(0, half)
+        : words.slice(half);
     }
   }
   return words;
@@ -196,21 +225,37 @@ function restoreWordOrder(words: string[]): string[] {
   return ordered;
 }
 
+// "Ancien chemin vicinal", "Chemin des" : rien qui désigne un chemin en particulier.
+function isGenericName(words: string[]): boolean {
+  return words.every(
+    (word) =>
+      PATH_WORD.test(word) ||
+      CONNECTOR.test(word) ||
+      /^(ancien|vicinal|ordinaire)$/i.test(word),
+  );
+}
+
 /**
  * Numéro et nom d'un libellé "chemin rural" ou "voie communale" (ex. "Chemin rural n° 108
  * dit de la Barosserie" → 108 / "Chemin de la Barosserie"). Les mots-clés du classement
  * et les codes (numéros, "(VC-N.204)", "dit") sont retirés, l'ordre des mots est rétabli
- * si le libellé est à l'envers.
+ * si le libellé est à l'envers. Sans classement, le nom garde son "Chemin".
  */
 export function parseLocalPathLabel(
   parts: string[],
-  classement: LocalPathClassement,
+  classement: LocalPathClassement | null,
 ): { numero: number | null; nom: string | null } {
   const isRural = classement === LocalPathClassement.CHEMIN_RURAL;
-  const keyword = isRural ? RURAL_KEYWORD : VOIE_COMMUNALE_KEYWORD;
+  const isKeyword = (word: string) =>
+    classement !== null &&
+    (isRural ? RURAL_KEYWORD : VOIE_COMMUNALE_KEYWORD).test(word);
 
-  const withoutCodes = parts
-    .join(" ")
+  // Sans classement, une parenthèse est une précision de lieu ("(Eglise)"), pas un code.
+  const text =
+    classement === null
+      ? parts.join(" ").replace(/\([^)\d]*\)/g, " ")
+      : parts.join(" ");
+  const withoutCodes = text
     .replace(/\([^)]*\)/g, (group) => ` ${group.slice(1, -1)} `)
     .replace(CR_ABBREVIATION, " ");
   const { numero, rest } = extractNumero(withoutCodes);
@@ -222,11 +267,20 @@ export function parseLocalPathLabel(
         .filter(
           (word) =>
             /[\p{L}\d]/u.test(word) &&
-            !keyword.test(word) &&
+            !isKeyword(word) &&
             !/^dite?$/i.test(word),
         ),
     ),
   );
+
+  if (classement === null) {
+    const start = words.findIndex((word) => !CONNECTOR.test(word));
+    const nom = words
+      .slice(Math.max(0, start))
+      .map((word) => (/^(chin|chem)$/i.test(word) ? "Chemin" : word))
+      .join(" ");
+    return { numero, nom: isGenericName(words) ? null : nom };
+  }
 
   const nom = words.join(" ").trim();
   return {

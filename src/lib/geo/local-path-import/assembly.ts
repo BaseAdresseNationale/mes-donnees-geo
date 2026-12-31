@@ -10,9 +10,17 @@ import {
   TronconNetwork,
 } from "./geometry-matching";
 import { orderTroncons, type Step } from "./graph";
-import { matchByName, matchExplicitBdTopoNames } from "./name-matching";
+import {
+  bdTopoNumero,
+  matchByName,
+  matchExplicitBdTopoNames,
+} from "./name-matching";
 import { analyzeName, prettifyBdTopoName } from "./names";
-import { MAJOR_AXIS_MIN_LENGTH, MATCH_DISTANCE } from "./settings";
+import {
+  MAJOR_AXIS_MIN_LENGTH,
+  MATCH_DISTANCE,
+  UNCLASSIFIED_MAX_KNOWN,
+} from "./settings";
 import type {
   AssembledLocalPath,
   AssembledSegment,
@@ -36,13 +44,16 @@ import { buildVoies, isAnonymous, linesOf, splitDistinctVoies } from "./voies";
  * 4. ceux qui longent les libellés anonymes ("Chemin rural" sans nom ni numéro) ;
  * 5. le tracé cadastral lui-même, là où aucun tronçon ne le longe mais où une voie OSM
  *    confirme l'existence du chemin.
+ *
+ * Les chemins que le cadastre nomme sans donner leur statut viennent en dernier : voir
+ * `matchUnclassified`.
  */
 export async function assembleLocalPaths(
   troncons: BdTopoTronconCandidate[],
   labels: CadastralLabel[],
   osmWays: LineString[],
 ): Promise<AssembledLocalPath[]> {
-  const voies = buildVoies(labels);
+  const voies = buildVoies(labels.filter((label) => label.classement !== null));
   const network = new TronconNetwork(troncons);
   const assignWithNewVoies = (assignment: TronconAssignment) => {
     for (const voie of assignment.keys()) {
@@ -65,6 +76,25 @@ export async function assembleLocalPaths(
   assignWithNewVoies(matchExplicitBdTopoNames(voies, network.free));
   await matchByGeometry(voies.filter(isAnonymous), network);
   await traceFromCadastre(voies, osmWays);
+  voies.push(
+    ...(await matchUnclassified(
+      buildVoies(labels.filter((label) => label.classement === null)),
+      voies,
+      troncons,
+      network.free,
+    )),
+  );
+
+  // Numéro absent du cadastre : celui de la BD TOPO, sauf s'il désigne déjà une autre voie.
+  const isNumberTaken = (classement: Voie["classement"], numero: number) =>
+    voies.some((v) => v.classement === classement && v.numero === numero);
+  for (const voie of voies) {
+    if (voie.numero !== null) continue;
+    const numero = bdTopoNumero(voie);
+    if (numero !== null && !isNumberTaken(voie.classement, numero)) {
+      voie.numero = numero;
+    }
+  }
 
   const measureMajorAxis = createMajorAxisMeter(troncons);
   const tick = createYielder();
@@ -94,6 +124,33 @@ export async function assembleLocalPaths(
     });
   }
   return paths;
+}
+
+/**
+ * Chemins sans classement ("Chemin de la Brasque") : rien ne dit qu'ils sont à la commune, ils
+ * ne prennent donc que des tronçons du réseau local laissés libres par les voies classées, sans
+ * reprendre le tracé cadastral. Ceux qu'une voie classée longe déjà sont écartés.
+ */
+async function matchUnclassified(
+  unclassified: Voie[],
+  classified: Voie[],
+  troncons: BdTopoTronconCandidate[],
+  free: BdTopoTronconCandidate[],
+): Promise<Voie[]> {
+  const known = classified.flatMap((voie) => [
+    ...voie.troncons.map((troncon) => troncon.path),
+    ...voie.traces.map((trace) => trace.path),
+  ]);
+  const voies = unclassified.filter(
+    (voie) =>
+      !isAnonymous(voie) &&
+      coverage(linesOf(voie.labels), known) <= UNCLASSIFIED_MAX_KNOWN,
+  );
+  const candidates = free.filter(isLocalNetworkTroncon);
+  const network = new TronconNetwork(candidates);
+  network.assignAll(await matchByName(voies, troncons, candidates));
+  await matchByGeometry(voies, network);
+  return voies;
 }
 
 function toSegment({ troncon, reversed }: Step): AssembledSegment {

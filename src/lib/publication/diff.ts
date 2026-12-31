@@ -10,7 +10,7 @@ import {
   SERVITUDE_LABELS,
   SOURCE_LABELS,
   TYPE_LABELS,
-  type LocalPath,
+  type CompleteLocalPath,
 } from "@/components/voies-locales/types";
 import type {
   FieldChange,
@@ -26,7 +26,7 @@ export interface PublishedEntry {
 
 export type ComputedChange = PublicationChange & PublishedEntry;
 
-export function toPublishedPath(path: LocalPath): PublishedPath {
+export function toPublishedPath(path: CompleteLocalPath): PublishedPath {
   return {
     id: path.id,
     codeInsee: path.codeInsee,
@@ -171,8 +171,8 @@ export function computeChanges({
   deleted,
   published,
 }: {
-  current: LocalPath[];
-  deleted: LocalPath[];
+  current: CompleteLocalPath[];
+  deleted: CompleteLocalPath[];
   published: Map<string, PublishedEntry>;
 }): ComputedChange[] {
   const changes: ComputedChange[] = [];

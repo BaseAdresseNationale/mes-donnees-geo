@@ -16,6 +16,7 @@ import type { Feature, FeatureCollection, LineString, Point } from "geojson";
 import {
   REVETEMENT_COLORS,
   CLASSEMENT_COLORS,
+  UNCLASSIFIED_COLOR,
 } from "@/components/voies-locales/types";
 import type { LocalPath } from "@/components/voies-locales/types";
 import {
@@ -76,7 +77,7 @@ const CLASSEMENT_COLOR_MATCH: ExpressionSpecification = [
     classement,
     color,
   ]),
-  "#4b4bcb",
+  UNCLASSIFIED_COLOR,
 ] as unknown as ExpressionSpecification;
 
 export function VoiesLocalesFormMap({
@@ -154,7 +155,7 @@ export function VoiesLocalesFormMap({
   // Tous les autres chemins de la commune, affichés en transparence avec le
   // code couleur du classement (vert = chemin rural, bleu = voie communale).
   const otherFeatureCollection = useMemo<
-    FeatureCollection<LineString, { pathId: string; classement: string }>
+    FeatureCollection<LineString, { pathId: string; classement: string | null }>
   >(
     () => ({
       type: "FeatureCollection",
@@ -162,9 +163,12 @@ export function VoiesLocalesFormMap({
         p.segments.map(
           (
             seg,
-          ): Feature<LineString, { pathId: string; classement: string }> => ({
+          ): Feature<
+            LineString,
+            { pathId: string; classement: string | null }
+          > => ({
             type: "Feature",
-            properties: { pathId: p.id, classement: p.classement },
+            properties: { pathId: p.id, classement: p.classement ?? null },
             geometry: seg.path,
           }),
         ),

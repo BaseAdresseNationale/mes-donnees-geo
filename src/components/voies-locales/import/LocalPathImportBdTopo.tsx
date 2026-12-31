@@ -9,11 +9,13 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
+  type ReactNode,
 } from "react";
 import { QueryClient, useQuery } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import {
   Button,
+  Tabs,
   useToastProvider,
   VariantType,
 } from "@gouvfr-lasuite/ui-components";
@@ -24,6 +26,8 @@ import {
   CLASSEMENT_LABELS,
   LocalPathClassement,
   LocalPathSource,
+  UNCLASSIFIED_LABEL,
+  classementLabel,
 } from "../types";
 import { LocalPathImportMap } from "./LocalPathImportMap";
 import {
@@ -66,7 +70,9 @@ function formatLength(meters: number): string {
 export function pathLabel(path: AssembledLocalPathResponse): string {
   const nom = path.nom?.trim();
   if (nom) return nom;
-  const classement = CLASSEMENT_LABELS[path.classement];
+  const classement = path.classement
+    ? CLASSEMENT_LABELS[path.classement]
+    : "Chemin";
   if (path.numero != null) return `${classement} n°${path.numero}`;
   return `${classement} sans nom`;
 }
@@ -136,8 +142,8 @@ const SORT_OPTIONS: LeftPanelSortOption<AssembledLocalPathResponse>[] = [
     key: "type",
     label: "Type",
     comparator: (a, b) =>
-      CLASSEMENT_LABELS[a.classement].localeCompare(
-        CLASSEMENT_LABELS[b.classement],
+      classementLabel(a.classement).localeCompare(
+        classementLabel(b.classement),
         "fr",
       ),
   },
@@ -308,10 +314,13 @@ export function LocalPathImportBdTopo({
         if (controller.signal.aborted) return;
         setPaths(preview.paths);
         setOsmUnavailable(preview.osmUnavailable);
-        // Tous les chemins proposés ont matché le cadastre : ils sont présélectionnés.
+        // Le cadastre donne le statut des voies classées : elles sont présélectionnées. Les
+        // autres peuvent être privées : la commune les choisit une à une.
         setSelected(
           new Set(
-            preview.paths.filter((p) => !p.alreadyImported).map((p) => p.key),
+            preview.paths
+              .filter((p) => !p.alreadyImported && p.classement)
+              .map((p) => p.key),
           ),
         );
       })
@@ -334,6 +343,14 @@ export function LocalPathImportBdTopo({
     () => (paths ?? []).filter((p) => !p.alreadyImported),
     [paths],
   );
+  const classified = useMemo(
+    () => importable.filter((p) => p.classement),
+    [importable],
+  );
+  const unclassified = useMemo(
+    () => importable.filter((p) => !p.classement),
+    [importable],
+  );
 
   const report = useMemo(() => {
     if (!paths) return null;
@@ -342,6 +359,7 @@ export function LocalPathImportBdTopo({
       cheminsRuraux: paths.filter(
         (p) => p.classement === LocalPathClassement.CHEMIN_RURAL,
       ).length,
+      sansClassement: paths.filter((p) => !p.classement).length,
       segments: paths.reduce((sum, p) => sum + p.segments.length, 0),
     };
   }, [paths]);
@@ -351,7 +369,8 @@ export function LocalPathImportBdTopo({
 
   const matchesFilters = useCallback(
     (path: AssembledLocalPathResponse) =>
-      classementFilters.size === 0 || classementFilters.has(path.classement),
+      classementFilters.size === 0 ||
+      (path.classement !== null && classementFilters.has(path.classement)),
     [classementFilters],
   );
 
@@ -397,17 +416,18 @@ export function LocalPathImportBdTopo({
     });
   }, []);
 
-  const clearSelection = useCallback(() => setSelected(new Set()), []);
-
-  const selection = useMemo(
-    () => ({
-      selectedKeys: selected,
-      onToggle: toggle,
-      onSelectAll: handleSelectAll,
-      onClear: clearSelection,
-    }),
-    [selected, toggle, handleSelectAll, clearSelection],
-  );
+  // Chaque onglet ne désélectionne que ses propres voies.
+  const selectionFor = (items: AssembledLocalPathResponse[]) => ({
+    selectedKeys: selected,
+    onToggle: toggle,
+    onSelectAll: handleSelectAll,
+    onClear: () =>
+      setSelected((prev) => {
+        const next = new Set(prev);
+        items.forEach((p) => next.delete(p.key));
+        return next;
+      }),
+  });
 
   useEffect(() => {
     setMapChildren(
@@ -477,6 +497,8 @@ export function LocalPathImportBdTopo({
         Ces voies locales ont été reconstituées à partir de la voirie BD TOPO
         coïncidant avec l&apos;habillage cadastral. Vous pourrez ensuite
         qualifier chaque voie importée (numéro, revêtement…) individuellement.
+        Celles qui n&apos;ont de numéro ni au cadastre ni dans la BD TOPO seront
+        à numéroter avant publication.
       </p>
       <p className={styles.description}>
         La mention « Tracé cadastral » signale un tracé absent de la BD TOPO et
@@ -502,6 +524,8 @@ export function LocalPathImportBdTopo({
           {" · "}
           {plural(report.cheminsRuraux, "chemin rural", "chemins ruraux")}
           {" · "}
+          {report.sansClassement > 0 &&
+            `${report.sansClassement} sans classement · `}
           {plural(report.segments, "segment", "segments")}
         </p>
       )}
@@ -533,18 +557,22 @@ export function LocalPathImportBdTopo({
     );
   }
 
-  return (
+  const renderList = (
+    items: AssembledLocalPathResponse[],
+    ariaLabel: string,
+    options: { header?: ReactNode; filterable?: boolean } = {},
+  ) => (
     <LeftPanelList
-      ariaLabel="Import BD TOPO"
-      items={importable}
+      ariaLabel={ariaLabel}
+      items={items}
       getKey={(p) => p.key}
-      header={header}
+      header={options.header}
       searchAriaLabel="Rechercher une voie locale"
       matchesQuery={matchesImportQuery}
       sortOptions={SORT_OPTIONS}
       sortAriaLabel="Trier les voies locales"
-      filter={filter}
-      selection={selection}
+      filter={options.filterable ? filter : undefined}
+      selection={selectionFor(items)}
       onHoverChange={setHoveredKey}
       emptyMessage={
         paths.length === 0
@@ -594,10 +622,12 @@ export function LocalPathImportBdTopo({
               <span className={styles.itemTitle}>{pathLabel(p)}</span>
               <span className={styles.itemMeta}>
                 <span
-                  className={`${styles.classementBadge} ${CLASSEMENT_CLASS[p.classement]}`}
-                  title={CLASSEMENT_LABELS[p.classement]}
+                  className={`${styles.classementBadge} ${p.classement ? CLASSEMENT_CLASS[p.classement] : styles.classementMissing}`}
+                  title={classementLabel(p.classement)}
                 >
-                  {CLASSEMENT_ABBR[p.classement]}
+                  {p.classement
+                    ? CLASSEMENT_ABBR[p.classement]
+                    : UNCLASSIFIED_LABEL}
                 </span>
                 <span>{formatLength(p.longueur)}</span>
                 {p.couverture != null && (
@@ -624,5 +654,46 @@ export function LocalPathImportBdTopo({
         );
       }}
     />
+  );
+
+  if (unclassified.length === 0) {
+    return renderList(classified, "Import BD TOPO", {
+      header,
+      filterable: true,
+    });
+  }
+
+  return (
+    <section className={styles.tabbed} aria-label="Import BD TOPO">
+      {header}
+      <Tabs
+        aria-label="Voies à importer"
+        className={styles.tabs}
+        fullWidth
+        tabs={[
+          {
+            id: "classified",
+            label: `Avec classement (${classified.length})`,
+            content: renderList(classified, "Voies avec classement", {
+              filterable: true,
+            }),
+          },
+          {
+            id: "unclassified",
+            label: `Sans classement (${unclassified.length})`,
+            content: renderList(unclassified, "Chemins sans classement", {
+              header: (
+                <p className={styles.description}>
+                  Le cadastre nomme ces chemins sans dire s&apos;ils sont ruraux
+                  ou communaux : certains peuvent être privés. Ne sélectionnez
+                  que ceux de la commune. Leur classement et leur numéro seront
+                  à renseigner avant publication.
+                </p>
+              ),
+            }),
+          },
+        ]}
+      />
+    </section>
   );
 }
